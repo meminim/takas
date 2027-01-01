@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Örnek hesap | Denkle | Her şeyin bir dengi var</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Tohumdan bisiklete, elindekileri takasa aç. Doğrudan ve zincirleme takas seçeneklerini Denkle ile keşfet.">
+<link rel="icon" href="simge.svg"><link rel="stylesheet" href="style.css">
+<link rel="preload" href="DMSans_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+<script src="demo.js" type="module"></script></head>
+<body><a href="/" class="demoBar">Örnek hesap · Gerçek ilanlara dön</a>
+<header><div class="wrap row">
+<button data-act="home" aria-label="Denkle ana sayfa"><img class="logo" src="denkle.svg" alt="denkle."></button>
+<nav><button data-act="home" aria-current="page">Keşfet</button><button data-act="matches">Eşleşmelerim <small id="count"></small></button><button data-act="how">Nasıl çalışır?</button></nav>
+<div class="actions row"><button data-act="favs" aria-label="Favorilerim" title="Favorilerim" class="circle" data-icon="heart"></button><button class="primary" data-act="add"><i data-icon="plus"></i>İlan ver</button><button class="account" aria-label="Hesabım ve menü" data-act="account"><b>DE</b><i data-icon="down"></i></button></div>
+</div></header>
+<main class="wrap">
+<section class="hero"><div class="intro"><h1>Her şeyin bir <em>dengi var.</em></h1>
+<p>Elindekini paylaş, aradığını takasla bul.</p>
+<form id="search" role="search">
+<i data-icon="search"></i><input type="search" placeholder="Ne arıyorsun?" aria-label="İlanlarda ara" id="query" maxlength="90">
+<label class="location"><i data-icon="pin"></i><select id="city" aria-label="Şehir"></select><i data-icon="down"></i></label>
+<button class="primary">Ara</button>
+</form></div><img class="art" src="img/hero.webp" fetchpriority="high" alt="">
+</section>
+<div class="categories" aria-label="Kategoriler"></div>
+<section id="results">
+<div class="row tools"><h2 id="heading">Son ilanlar</h2>
+<div class="row options"><button class="outline" data-act="filters"><i data-icon="filter"></i><span id="filterLabel">Filtrele</span></button>
+<label class="outline"><i data-icon="sort"></i><select id="sort" aria-label="Sıralama"><option value="latest">En yeni</option><option value="oldest">En eski</option><option value="name">A'dan Z'ye</option></select><i data-icon="down"></i></label></div></div>
+<div id="tags"></div><div id="cards" aria-live="polite"></div>
+</section></main>
+<footer><div class="wrap row"><img class="logo" src="denkle.svg" alt="Denkle"><span>Bir avuç tohumla başladık.</span><button data-act="how">Nasıl çalışır?</button><button data-act="brand">Marka kimliği</button><button data-act="account">Demo hesabı</button></div></footer>
+<dialog aria-labelledby="modalTitle"></dialog><div role="status" id="toast"></div>
+</body></html>

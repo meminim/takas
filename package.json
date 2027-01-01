@@ -1,0 +1,10 @@
+{
+  "name":"denkle",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=22.13"},
+  "scripts":{
+    "build":"node build.mjs",
+    "test":"node build.mjs && node --check web/app.js && node --test test.mjs ui-test.mjs server-test.mjs live-ui-test.mjs"
+  }
+}
