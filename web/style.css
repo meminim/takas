@@ -155,3 +155,10 @@ button:disabled{opacity:.65;cursor:progress}
 @media(max-width:760px){.sample{font-size:.85rem}.tools h2{font-size:1.16rem}.thread{padding:12px}}
 @media(max-width:405px){.options button i{display:none}.actions{gap:6px}.logo{width:100px}.options .outline{font-size:.79rem}.tools h2{font-size:1.03rem}}
 
+
+.categories button{flex:1 0 auto;min-width:max-content}
+.options label select{width:126px;max-width:none}
+@media(max-width:760px){.options label select{width:111px}}
+@media(max-width:525px){.options label select{width:81px}}
+@media(max-width:390px){.tools{flex-wrap:wrap}.options{margin-left:auto}}
+
