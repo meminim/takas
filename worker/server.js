@@ -47,13 +47,13 @@ async function route(req,env,ctx){
   return reputation(number(Number(params.get('member'))),Number(params.get('before'))||Number.MAX_SAFE_INTEGER,one,rows)
  }
  if(!post&&path==='/api/home'){
-  const list=await rows(`SELECT l.id,l.owner,m.name,l.title,l.kind,l.cat,l.condition,l.city,l.district,l.wants,l.description,
-    (SELECT round(avg(stars),1) FROM reviews WHERE recipient=l.owner AND hidden=0) AS average,
-    (SELECT count(*) FROM reviews WHERE recipient=l.owner AND hidden=0) AS total,
+  const focus=Number(new URL(req.url).searchParams.get('focus'))||0
+  const list=await rows(`${ratingStats} SELECT l.id,l.owner,m.name,l.title,l.kind,l.cat,l.condition,l.city,l.district,l.wants,l.description,
+    ${ratingColumns},
     CASE WHEN photo IS NULL THEN '' ELSE '/api/photo/'||l.id END AS picture
-    FROM listings l JOIN members m ON l.owner=m.id WHERE l.state='open' AND l.hidden=0 ORDER BY l.id DESC LIMIT 500`)
+    FROM listings l JOIN members m ON l.owner=m.id LEFT JOIN ratings r ON r.recipient=l.owner WHERE l.state='open' AND l.hidden=0 ORDER BY (l.id=?) DESC,l.id DESC LIMIT 500`,number(focus,0))
   const favs=user?(await rows("SELECT item FROM favorites JOIN listings ON item=listings.id WHERE member=? AND state='open' AND hidden=0",uid)).map(f=>f.item):[]
-  return json({signed:!!identity,user:user?{...user,admin}:null,items:list.map(i=>({...i,wants:JSON.parse(i.wants)})),favs})
+  return json({signed:!!identity,user:user?{...user,admin}:null,items:list.map(i=>({...withBadge(i),wants:JSON.parse(i.wants)})),favs})
  }
  if(!post&&/^\/api\/photo\/\d+$/.test(path)){
   const record=await one("SELECT photo FROM listings WHERE id=? AND state='open' AND (hidden=0 OR ?=1)",Number(path.split('/').pop()),+admin)

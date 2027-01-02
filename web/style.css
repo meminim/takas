@@ -223,3 +223,25 @@ button:disabled{opacity:.65;cursor:progress}
 @media(max-width:530px){.tools .options{width:100%;justify-content:space-between;margin-top:4px}.options .outline{flex:1}.tools .options label{flex:1.2}.actions [data-act=favs]{display:none}.actions .circle svg{width:21px}.actions .primary{padding:0 10px}.actions{gap:6px}.logo{width:104px}.mapPanel{padding:13px}.byline{gap:8px}.distance{font-size:.78rem}.location{min-width:0}}
 @media(max-width:365px){header .logo{width:88px}.actions .primary{padding:0 7px;font-size:.83rem}.options .outline{padding:0 4px}#avatar{font-size:.75rem;min-width:32px;padding:0 6px}}
 
+
+.watchBtn{color:#512bb9;border-color:#d7cafa;font-size:.9rem}
+.watchBtn:hover{background:#efe9ff}
+#tags .watchBtn{padding:5px 12px}
+.watchRange{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}
+.watchRange legend{padding:0 0 7px;font-weight:700;font-size:.93rem}
+.watchRange label{position:relative;cursor:pointer}
+.watchRange input{position:absolute;opacity:0;inset:0;cursor:pointer;width:100%;height:100%;margin:0}
+.watchRange span{display:block;border-radius:11px;border:1px solid var(--line);text-align:center;padding:11px 0;font-size:.92rem;font-weight:700}
+.watchRange input:checked+span{background:var(--lilac);border-color:var(--purple);color:#522abc}
+.watchRange input:focus-visible+span{outline:3px solid #9372ff;outline-offset:2px}
+.watchHint,.watchRow p,.trustGuide p{font-size:.92rem}
+.watchRow{display:flex;justify-content:space-between;gap:14px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.watchRow div{min-width:0}
+.watchRow button{flex:none}
+.trustBadge{display:inline-flex;gap:5px;align-items:center;justify-self:start;background:#ddf5ec;color:#136049;border-radius:18px;font-size:.875rem;font-weight:700;padding:5px 10px;line-height:1.3}
+.trustBadge svg{width:17px;height:17px}
+.scorecard progress{width:100%;accent-color:var(--purple);margin-bottom:7px;height:12px}
+.scorecard small{font-size:.88rem;padding:8px 0 0}
+.trustGuide summary{font-weight:bold;cursor:pointer;color:#5832ce}
+.trustGuide p{margin-top:10px}
+@media(max-width:400px){.watchRange{grid-template-columns:1fr 1fr}.card .trustBadge{font-size:.8rem;padding:5px 6px}}

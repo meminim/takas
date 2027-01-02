@@ -22,6 +22,13 @@
       "when": 1798886000000,
       "tag": "0002_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798899000000,
+      "tag": "0003_watches",
+      "breakpoints": true
     }
   ]
 }

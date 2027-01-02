@@ -4,6 +4,7 @@ import {key,findTrades} from './matcher.js'
 import {categories,conditions,stock,kinds} from './catalog.js'
 const $=s=>document.querySelector(s),modal=$('dialog')
 const icons={
+shield:'M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6zM8 12l3 3 5-6',
 map:'m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zm6-2v15m6-12v15',
 bell:'M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7m5 10q2 3 4 0',
 heart:'M20 5c-2.6-2.5-6-1.7-8 1C9 2 3 3 2 8c-1 4 3 8 10 13 7-5 13-11 8-16Z',
@@ -56,7 +57,7 @@ const meta=i=>`<span class="meta">${icon('pin')}${esc([i.district,i.city].filter
 function card(i){
   const saved=state.favs.includes(i.id)
   if(example)return `<article class="card"><button class="open" data-act="sample" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong>${distanceLine(i)}<span class="want">${icon("swap")}${esc(i.wants[0])}</span><span class="badge label">Örnek</span></button></article>`
-  return `<article class="card"><button class="open" data-act="detail" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong>${distanceLine(i)}<span class="want">${icon('swap')}<span>${esc(i.wants.join(', '))}</span></span>${meta(i)}<span class="repLine">${esc(i.name)} · ${score(i)}</span></button>
+  return `<article class="card"><button class="open" data-act="detail" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong>${distanceLine(i)}<span class="want">${icon('swap')}<span>${esc(i.wants.join(', '))}</span></span>${meta(i)}<span class="repLine">${esc(i.name)} · ${score(i)}</span>${trustBadge(i)}</button>
   <button class="circle fav ${saved?'saved':''}" aria-label="${esc(i.title)} favorisi" aria-pressed="${saved}" data-act="fav" data-id="${i.id}">${icon('heart')}</button></article>`
 }
 function draw(){
@@ -73,7 +74,7 @@ function draw(){
   $('#heading').textContent=example?'Örnek ilanlar':tab==='favs'?'Favorilerim':tab==='mine'?'İlanlarım':query?'Sonuçlar':cat||city||condition||wanted?'İlanlar':'Son ilanlar'
   $('#filterLabel').textContent='Filtrele'+(condition||wanted?' •':'')
   const tags=[query,city,condition,wanted&&'Aranan: '+wanted]
-  $('#tags').innerHTML=tags.map((t,n)=>t?btn('clear',esc(t)+icon('x'),'badge',n):'').join('')
+  $('#tags').innerHTML=tags.map((t,n)=>t?btn('clear',esc(t)+icon('x'),'badge',n):'').join('')+(query&&!mapOpen&&tab==='home'?btn('watch',icon('bell')+'Yakınıma gelince haber ver','badge watchBtn'):'')
   const personal=tab==='favs'?'Henüz favorilerine ilan eklemedin.':tab==='mine'?'Henüz ilanın yok.':''
   $('#cards').innerHTML=set.map(card).join('')||`<div class="empty">${(!cat&&!tags.some(Boolean)&&personal)||'Bu seçimlere uygun ilan bulunamadı.'}${btn('home','Tüm ilanları göster')}</div>`
 }
@@ -93,7 +94,7 @@ function filters(){
 }
 function detail(i){
   const n=trades.filter(p=>matcher(p,i.id)).length
-  show(i.title,`<div>${pic(i)}${meta(i)}</div><div class="row"><strong>${mine(i)?'Benim ilanım':esc(i.name)+' · #'+i.owner}</strong><span class="badge">${categories[i.cat]}</span></div><div class="row">${btn('reputation','Üye profili · '+score(i),'linkBtn flex',i.owner)}${mine(i)?'':reportButton('listing',i.id)}</div><p>${esc(i.description)}</p>
+  show(i.title,`<div>${pic(i)}${meta(i)}</div><div class="row"><strong>${mine(i)?'Benim ilanım':esc(i.name)+' · #'+i.owner}</strong><span class="badge">${categories[i.cat]}</span></div>${trustBadge(i)}<div class="row">${btn('reputation','Üye profili · '+(i.trust==null?score(i):'Güven '+i.trust+'/100'),'linkBtn flex',i.owner)}${mine(i)?'':reportButton('listing',i.id)}</div><p>${esc(i.description)}</p>
   <div><h3>${mine(i)?'Aradıklarım':'Takas etmek istediği ürünler'}</h3><p>${esc(i.wants.join(', '))}</p></div>
   ${n?btn('related',n+' eşleşmeyi gör','primary',i.id):mine(i)?'<p class="note">Henüz uygun takas yok. Diğer ilanların aradığı ürünleri kontrol et.</p>':btn('add','Bu ürün için ilan ekle','primary',i.id)}
   ${!mine(i)?btn('chat','Mesaj gönder','outline',i.id):''}
@@ -162,7 +163,7 @@ function account(){
  if(!state.user)return profile()
  show('Hesabım',`<div><h3>${esc(state.user.name)} · #${state.user.id}</h3><p>${state.items.filter(mine).length} aktif ilan</p></div>
  ${state.user.admin?btn('dashboard','Yönetim paneli','primary','open'):''}
- ${btn('reputation','Puanım ve yorumlarım','menu',state.user.id)}${btn('alerts','Bildirimler','menu')}${btn('myReports','Şikâyetlerim','menu')}${btn('install','Telefona kur','menu')}
+ ${btn('reputation','Güven puanım ve yorumlarım','menu',state.user.id)}${btn('alerts','Bildirimler','menu')}${btn('watches','İlan uyarılarım','menu')}${btn('myReports','Şikâyetlerim','menu')}${btn('install','Telefona kur','menu')}
  ${btn('mine','İlanlarım','menu')}${btn('inbox','Mesajlar ve takas teklifleri','menu')}${btn('matches','Eşleşmelerim','menu')}${btn('favs','Favorilerim','menu')}${btn('profile','Profilimi düzenle','menu')}${btn('how','Nasıl çalışır?','menu')}${signout}`)
 }
 const statuses={chat:'Özel mesaj',pending:'Onay bekliyor',accepted:'Takas onaylandı',cancelled:'İptal edildi',expired:'İlan kapandı'}
@@ -236,7 +237,7 @@ document.addEventListener('click',async e=>{
  const a=el.dataset.act,id=el.dataset.id,i=byId(id)
  try{
  if(a==='retry'){await start();return}
- if(['alerts','favs','mine','fav','bookmark','inbox','matches','add','chat','offer','related','account','report'].includes(a)){
+ if(['watches','alerts','favs','mine','fav','bookmark','inbox','matches','add','chat','offer','related','account','report'].includes(a)){
   if(!ready)await reload()
   if(!state.user)return account()
  }
@@ -245,6 +246,11 @@ document.addEventListener('click',async e=>{
    modal.close();reset(a);if(a==='home')window.scrollTo(0,0);else $('#results').scrollIntoView();return
  }
  switch(a){
+ case 'watch':watchForm();break
+ case 'watchLogin':rememberWatch();break
+ case 'watchProfile':rememberWatch();profile();$('#profile').dataset.resume='watch';break
+ case 'watches':await watchesView();break
+ case 'dropWatch':el.disabled=true;await api('watches',{remove:Number(id)});await watchesView();notify('Uyarı kaldırıldı.');break
  case 'map':toggleMap();break
  case 'locate':locate();break
  case 'province':setOrigin(provinces[Number(id)].name);break
@@ -310,6 +316,11 @@ document.addEventListener('submit',async e=>{
  const data=Object.fromEntries(new FormData(f)),button=f.querySelector('button[type="submit"],button:not([type])')
  if(button&&f.id!=='decisionForm')button.disabled=true
  try{
+ if(f.id==='watchForm'){
+  if(!state.user){rememberWatch();if(state.signed){profile();$('#profile').dataset.resume='watch'}else f.querySelector('a').click();return}
+  await api('watches',{...data,radius:Number(data.radius)})
+  await watchesView();notify('İlan uyarın kaydedildi.');return
+ }
  if(f.id==='ratingForm'){
    await api('review',{room:f.dataset.room,stars:Number(data.stars),body:data.body})
    await reload();await room(f.dataset.room);return
@@ -328,7 +339,7 @@ document.addEventListener('submit',async e=>{
    await api('terms',{term:data.term});await dashboard('terms');return
  }
  if(f.id==='filters'){condition=data.condition;wanted=data.wanted;modal.close();draw();return}
- if(f.id==='profile'){await api('profile',data);await reload();account();return}
+ if(f.id==='profile'){await api('profile',data);await reload();if(f.dataset.resume==='watch')resumeWatch();else account();return}
  if(f.id==='message'){
   const id=currentRoom
   await api('send',{body:data.body,room:id})
@@ -366,6 +377,11 @@ async function start(){
   }
   await getRooms()
   if(new URLSearchParams(location.search).has('harita'))toggleMap()
+  if(new URLSearchParams(location.search).has('uyari')){
+   history.replaceState(null,'','/')
+   if(state.signed&&!state.user){profile();$('#profile').dataset.resume='watch'}
+   else resumeWatch()
+  }
   if(new URLSearchParams(location.search).has('bildirim'))await alertsView()
   else if(state.user)await fetchAlerts(false)
  }catch(e){
@@ -404,7 +420,7 @@ function rate(id){
 async function reputation(id){
  const [member,before]=String(id).split(':')
  const p=await api('reputation?member='+member+(before?'&before='+before:''))
- show(p.name+' · #'+p.id,`<div class="scorecard"><strong>${score(p)}</strong><span>${p.completed} tamamlanan takas</span><span>${day(p.created)} tarihinden beri üye</span></div>
+ show(p.name+' · #'+p.id,`${trustPanel(p)}
  <h3>Üye yorumları</h3>${p.reviews.map(v=>`<section class="review"><div class="row"><b class="flex">${esc(v.name)} · #${v.author}</b><span class="stars" aria-label="${v.stars} yıldız">${'★'.repeat(v.stars)}</span></div>
  <p>${esc(v.body||'Yalnızca puan verdi.')}</p><div class="row"><span class="meta flex">${day(v.created)}</span>${state.user?.id!==v.author?reportButton('review',v.id):''}</div></section>`).join('')||'<p>Henüz bir değerlendirme yok.</p>'}
  ${p.more?btn('reputation','Önceki yorumlar','outline',member+':'+p.reviews.at(-1).id):''}${before?btn('reputation','En yeni yorumlar','outline',member):''}`)
@@ -460,7 +476,7 @@ function rules(){
  <p>Silah, mühimmat, patlayıcı, uyuşturucu, reçeteli ilaç, tütün, alkollü içki, çalıntı veya sahte ürün, kimlik belgesi ve banka kartı ilanı verme.</p>
  <p>Bu kurallar takasta istediğin ürünler için de geçerli. İlan metinlerinde yasaklı ifadeler otomatik kontrol edilir.</p>
  <h3>İçerik bildirimi</h3><p>İlan, mesaj veya yorumdaki Bildir düğmesini kullan. Sonucu Hesabım içindeki Şikâyetlerim bölümünde görebilirsin.</p>
- <h3>Değerlendirmeler</h3><p>Herkes teslim aldığını doğruladıktan sonra ürünü aldığın üyeye 1–5 yıldız verebilirsin. Yalnızca kendi takas deneyimini anlat. Adres, telefon ve özel konuşmaları paylaşma.</p>`)
+ <h3>Değerlendirmeler</h3><p>Herkes teslim aldığını doğruladıktan sonra ürünü aldığın üyeye 1–5 yıldız verebilirsin. Yalnızca kendi takas deneyimini anlat. Adres, telefon ve özel konuşmaları paylaşma.</p>${trustGuide()}`)
 }
 
 
@@ -501,13 +517,14 @@ function locate(){
 $('#originCity').onchange=e=>setOrigin(e.target.value)
 $('#radius').onchange=draw
 document.addEventListener('change',e=>{
+ if(e.target.id==='watchCity')$('#watchDistrict').innerHTML=areaOptions(e.target.value)
  if(e.target.id!=='newCity')return
  const p=provinces.find(t=>t.name===e.target.value)
  $('#newDistrict').innerHTML='<option value="">İlçe seç</option>'+opts((p?.districts||[]).map(d=>d[0]))
 })
 
 let installPrompt=null,registration=null,feed=[],pushKey='',lastAlert=null,enabled=false
-const messages={match:'Yeni takas eşleşmesi',message:'Yeni mesaj',offer:'Yeni takas teklifi',accepted:'Takas onaylandı',cancelled:'Teklif iptal edildi',vote:'Bir katılımcı onay verdi'}
+const messages={nearby:'Yakınında yeni ilan',match:'Yeni takas eşleşmesi',message:'Yeni mesaj',offer:'Yeni takas teklifi',accepted:'Takas onaylandı',cancelled:'Teklif iptal edildi',vote:'Bir katılımcı onay verdi'}
 const installed=()=>window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 function installInfo(){
@@ -531,8 +548,8 @@ async function fetchAlerts(announce){
  $('#unread').hidden=!unread;$('#unread').textContent=unread>99?'99+':unread
  const newest=feed[0]
  if(announce&&newest&&!newest.seen&&lastAlert!==null&&newest.id>lastAlert){
-  if(newest.room!==currentRoom)notify(messages[newest.kind])
-  if(feed.some(a=>a.id>lastAlert&&['match','accepted'].includes(a.kind)))await reload()
+  if(!newest.room||newest.room!==currentRoom)notify(messages[newest.kind])
+  if(feed.some(a=>a.id>lastAlert&&['match','nearby','accepted'].includes(a.kind)))await reload()
   await getRooms()
  }
  lastAlert=newest?.id||0
@@ -548,15 +565,22 @@ async function alertsView(){
  enabled=!!sub&&localStorage.getItem('denkle-device')===String(state.user.id)
  let pushControl=webPush?btn('push',enabled?'Cihaz bildirimlerini kapat':'Cihaz bildirimlerini aç','outline'):'<p class="note">Cihaz bildirimleri bu tarayıcıda kullanılamıyor. Uygulama içi bildirimler açık.</p>'
  if(isIOS()&&!installed())pushControl=`<p class="note">iPhone’da cihaz bildirimleri için Denkle’yi ana ekrana ekleyip simgesinden aç.</p>${btn('install','Kurulum adımları')}`
- show('Bildirimler',`${pushControl}<div class="row">${btn('refreshAlerts','Yenile','linkBtn flex')}${feed.some(a=>!a.seen)?btn('allSeen','Tümünü okundu say','linkBtn'):''}</div>
- ${feed.map(a=>`<button class="thread alertItem ${a.seen?'':'unseen'}" data-act="alert" data-id="${a.id}"><strong>${messages[a.kind]}</strong><span>${a.seen?'':'Okunmadı · '}${new Date(a.created*1000).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})}</span></button>`).join('')||'<p class="note">Henüz bildirim yok. Yeni bir mesaj, teklif veya eşleşme geldiğinde burada göreceksin.</p>'}`)
+ show('Bildirimler',`${btn('watches',icon('bell')+'İlan uyarılarım','primary')}${pushControl}<div class="row">${btn('refreshAlerts','Yenile','linkBtn flex')}${feed.some(a=>!a.seen)?btn('allSeen','Tümünü okundu say','linkBtn'):''}</div>
+ ${feed.map(a=>`<button class="thread alertItem ${a.seen?'':'unseen'}" data-act="alert" data-id="${a.id}"><strong>${messages[a.kind]}</strong>${a.kind==='nearby'?'<span>'+esc(a.title?[a.title,a.district,a.city].filter(Boolean).join(' · '):'İlan artık açık değil.')+'</span>':''}<span>${a.seen?'':'Okunmadı · '}${new Date(a.created*1000).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})}</span></button>`).join('')||'<p class="note">Henüz bildirim yok. Yeni bir mesaj, teklif veya eşleşme geldiğinde burada göreceksin.</p>'}`)
 }
 async function visitAlert(id){
  const a=feed.find(n=>n.id===id)
  if(!a)return
  await api('seen',{id})
  await fetchAlerts(false)
- if(a.kind==='match'){
+ if(a.kind==='nearby'){
+  state=await api('home?focus='+a.item)
+  state.items.sort((x,y)=>y.id-x.id)
+  refresh()
+  const i=state.items.find(i=>i.id===a.item)
+  if(i)detail(i)
+  else show('İlan bulunamadı',`<p>Bu ilan artık takasa açık değil.</p>${btn('alerts','Bildirimlere dön')}`)
+ }else if(a.kind==='match'){
   await reload()
   if(!example&&trades.some(p=>matcher(p,a.item)))matches(a.item)
   else show('Eşleşme değişti',`<p>Bu ürün için artık uygun eşleşme yok.</p>${btn('matches','Güncel eşleşmeler')}`)
@@ -602,3 +626,54 @@ if(typeof window.addEventListener==='function'){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)fetchAlerts(true).catch(()=>{})})
 }
 start()
+
+// Optional search alerts use a selected area, never a GPS coordinate.
+function areaOptions(city,district){
+ const p=provinces.find(p=>p.name===city)
+ return '<option value="">İl merkezi</option>'+opts((p?.districts||[]).map(d=>d[0]),district)
+}
+function watchForm(draft={}){
+ const area=draft.city||originCity||city
+ const km=Number(draft.radius)||(mapOpen&&Number($('#radius').value))||25
+ show('Yakın ilan uyarısı',`<form class="stack" id="watchForm">
+ <p>Aradığın ürün yakında takasa açıldığında haberin olsun. İlan vermen gerekmez.</p>
+ ${field('Aradığın ürün',`<input required name="query" minlength="2" maxlength="90" placeholder="Örn. domates tohumu" value="${esc(draft.query??query)}">`)}
+ <div class="two">${field('İl',`<select required name="city" id="watchCity"><option value="">İl seç</option>${opts(provinces.map(p=>p.name),area)}</select>`)}
+ ${field('İlçe (isteğe bağlı)',`<select name="district" id="watchDistrict">${areaOptions(area,draft.district)}</select>`)}</div>
+ <fieldset class="watchRange"><legend>En fazla kaç km uzakta?</legend>${[25,50,100,250].map(r=>`<label><input type="radio" name="radius" value="${r}" ${km===r?'checked':''}><span>${r} km</span></label>`).join('')}</fieldset>
+ <p class="watchHint">Tüm sözcükler yeni ilanın başlığında veya ürün türünde aranır. Mesafe seçtiğin il veya ilçe merkezinden kuş uçuşu hesaplanır.</p>
+ ${state.user?'<button class="primary">Uyarıyı kaydet</button>':state.signed?btn('watchProfile','Profil oluştur ve devam et','primary'):'<a data-act="watchLogin" class="primary" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fuyari%3D1">Kaydetmek için giriş yap</a>'}
+ </form>${state.user?btn('watches','Kayıtlı uyarılarım','outline'):''}`)
+}
+function rememberWatch(){
+ try{sessionStorage.setItem('denkle-watch',JSON.stringify(Object.fromEntries(new FormData($('#watchForm')))))}catch{}
+}
+function resumeWatch(){
+ let draft={}
+ try{draft=JSON.parse(sessionStorage.getItem('denkle-watch'))||{};sessionStorage.removeItem('denkle-watch')}catch{}
+ watchForm(draft)
+}
+async function watchesView(){
+ const watches=await api('watches')
+ show('İlan uyarılarım',`${btn('watch',icon('plus')+'Yeni uyarı','primary')}
+ ${watches.map(w=>`<div class="watchRow"><div><strong>${esc(w.query)}</strong><p>${esc([w.district,w.city].filter(Boolean).join(', '))} · ${w.radius} km</p></div>${btn('dropWatch','Kaldır','linkBtn',w.id)}</div>`).join('')||'<p>Henüz kayıtlı bir araman yok.</p>'}
+ <p class="note">Yeni ilanlar Bildirimler’e düşer. Telefonuna da uyarı gelmesi için cihaz bildirimlerini açabilirsin.</p>${btn('alerts','Bildirimler')}`)
+}
+function trustBadge(p){
+ return p.badge?`<span class="trustBadge">${icon('shield')}${esc(p.badge)}</span>`:''
+}
+function trustGuide(){
+ return `<details class="trustGuide"><summary>Güven puanı nasıl hesaplanır?</summary>
+ <p>Herkes teslimi onayladıktan sonra alıcı, ürünü veren üyeyi değerlendirir. Aynı kişiden gelen yıldızların ortalaması tek oy sayılır. Bu oyların ortalaması 20 ile çarpılır ve en yakın tam sayıya yuvarlanır. Gizli yorumlar sayılmaz.</p>
+ <p><b>Güvenilir takasçı</b> için en az 3 farklı kişiden değerlendirme ve 80 puan gerekir.</p>
+ <p><b>Usta takasçı</b> için en az 10 farklı kişiden değerlendirme ve 90 puan gerekir.</p>
+ <p>Rozet geçmiş deneyimleri yansıtır. Ürünü ve teslim koşullarını ayrıca kontrol et.</p></details>`
+}
+function trustPanel(p){
+ const next=p.partners>=10&&p.trust>=90?null:p.partners>=3&&p.trust>=80?['Usta takasçı',10,90]:['Güvenilir takasçı',3,80]
+ return `<section class="scorecard"><div class="row"><b class="flex">Güven puanı</b>${trustBadge(p)}</div>
+ ${p.trust==null?'<span>İlk değerlendirmeden sonra hesaplanır.</span>':`<div><strong>${p.trust}</strong> / 100</div><progress value="${p.trust}" max="100" aria-label="Güven puanı"></progress>`}
+ <span>${p.completed} tamamlanan takas · ${p.partners} farklı değerlendirici</span>
+ <span>${score(p)} · ${day(p.created)} tarihinden beri üye</span>
+ ${next&&state.user?.id===p.id?`<small>Sıradaki rozet için hedefin ${next[1]} farklı değerlendirici ve en az ${next[2]} puan.</small>`:''}</section>${trustGuide()}`
+}

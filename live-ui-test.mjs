@@ -132,3 +132,48 @@ test('Çevrimdışı sayfa açılır, mesajlar ve oturum istekleri önbelleğe g
  assert.equal(navigate('/api/messages'),undefined)
  assert.equal(navigate('/signin-with-chatgpt'),undefined)
 })
+
+test('Harita ve aramadan uyarı kurma, yönetme ve bildirimi açma',async()=>{
+ state.user={id:1,name:'Ayşe'};state.signed=true
+ state.items=[{...item,trust:90,partners:3,badge:'Güvenilir takasçı',total:3,average:4.5}]
+ const saved=[],feed=[{kind:'nearby',id:1,item:1,title:'Domates',city:'İzmir',created:1798834000}]
+ globalThis.fetch=async (url,options)=>{
+  const data=options?.body?JSON.parse(options.body):null
+  if(url.endsWith('watches')&&data){
+   if(data.remove)saved.pop()
+   else saved.push({...data,id:5})
+  }
+  return Response.json(({home:state,alerts:{feed},watches:saved,reputation:{...state.items[0],completed:3,reviews:[],created:1798834000}})[url.slice(5).split('?')[0]]||[])
+ }
+ await start(9)
+ assert.match(el('#cards').innerHTML,/Güvenilir takasçı/)
+ await click('map')
+ el('#radius').value='50'
+ el('#originCity').onchange({target:{value:'İzmir'}})
+ el('#query').oninput({target:{value:'Domates'}})
+ await click('watch')
+ assert.match(dialog(),/value="Domates"/);assert.match(dialog(),/selected>İzmir/)
+ assert.match(dialog(),/value="50" checked/)
+ events.change({target:{id:'watchCity',value:'İzmir'}})
+ assert.match(el('#watchDistrict').innerHTML,/Urla/)
+ const values={query:'Domates',radius:'50',city:'İzmir',district:'Urla'}
+ await events.submit({preventDefault(){},target:{id:'watchForm',values,querySelector:el}})
+ assert.equal(saved[0].radius,50)
+ assert.match(dialog(),/Urla, İzmir · 50 km/)
+ await click('dropWatch','5')
+ assert.equal(saved.length,0)
+ await click('alerts')
+ assert.match(dialog(),/Yakınında yeni ilan/)
+ await click('alert','1')
+ assert.match(dialog(),/Üye profili · Güven 90/)
+ await click('reputation','2')
+ assert.match(dialog(),/Güvenilir takasçı/);assert.match(dialog(),/Güven puanı nasıl hesaplanır/)
+ assert.match(dialog(),/3 farklı değerlendirici/)
+})
+test('Misafir uyarı için girişe yönlendirilir',async()=>{
+ state.user=null;state.signed=false
+ globalThis.fetch=async url=>Response.json(url.endsWith('home')?state:[])
+ await start(10);await click('watch')
+ assert.match(dialog(),/Kaydetmek için giriş yap/)
+ assert.doesNotMatch(dialog(),/Uyarıyı kaydet/)
+})

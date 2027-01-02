@@ -8,7 +8,10 @@ for (const path of readdirSync('web',{recursive:true,withFileTypes:true})){
  if(!types[extname(name)])throw Error(name)
  files[name]=[types[extname(name)],read('web'+name).toString('base64')]
 }
-const main=read('worker/alerts.js','utf8')+'\n'+read('worker/community.js','utf8')+'\n'+read('worker/server.js','utf8').replace("import {key} from '../web/matcher.js'",read('web/matcher.js','utf8'))
+// Reuse the map's reference points and distance calculation without SVG paths.
+const {provinces}=await import('./web/provinces.js')
+const geo='const provinces='+JSON.stringify(provinces.map(({name,point,districts})=>({name,point,districts})))+';\n'+read('web/geo.js','utf8').replace(/^(import |export \{).*$/gm,'')
+const main=geo+'\n'+read('worker/alerts.js','utf8')+'\n'+read('worker/community.js','utf8')+'\n'+read('worker/server.js','utf8').replace("import {key} from '../web/matcher.js'",read('web/matcher.js','utf8'))
 mkdirSync('dist/server',{recursive:true})
 if(existsSync('.openai/hosting.json')){
  mkdirSync('dist/.openai',{recursive:true})

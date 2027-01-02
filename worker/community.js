@@ -102,14 +102,28 @@ async function community({uid,post,path,req,admin,db,q,rows,one,b}){
  }
  return null
 }
+// A review can be created only after unanimous delivery confirmation.
+// Repeated trades with one author share one vote in the trust score.
+const ratingStats=`WITH votes AS (
+ SELECT recipient,author,avg(stars) vote,sum(stars) stars,count(*) n FROM reviews
+ WHERE hidden=0 GROUP BY recipient,author
+), ratings AS (
+ SELECT recipient,count(*) partners,round(avg(vote)*20) trust,
+ round(sum(stars)*1.0/sum(n),1) average,sum(n) total FROM votes GROUP BY recipient
+)`
+const ratingColumns='r.average,coalesce(r.total,0) total,r.trust,coalesce(r.partners,0) partners'
+function withBadge(member){
+ const {partners,trust}=member
+ const badge=partners>=10&&trust>=90?'Usta takasçı':partners>=3&&trust>=80?'Güvenilir takasçı':null
+ return {...member,badge}
+}
 async function reputation(member,before,one,rows){
- const summary=await one(`SELECT m.id,m.name,m.created,
+ const summary=await one(`${ratingStats} SELECT m.id,m.name,m.created,
   (SELECT count(*) FROM participants p WHERE p.member=m.id AND p.received=1
     AND NOT EXISTS(SELECT 1 FROM participants other WHERE other.room=p.room AND other.received=0)) AS completed,
-  count(v.id) AS total, round(avg(v.stars),1) AS average
-  FROM members m LEFT JOIN reviews v ON v.recipient=m.id AND v.hidden=0 WHERE m.id=? GROUP BY m.id`,member)
+  ${ratingColumns} FROM members m LEFT JOIN ratings r ON r.recipient=m.id WHERE m.id=?`,member)
  check(summary,404,'Üye bulunamadı.')
  const reviews=await rows(`SELECT v.id,v.author,m.name,v.stars,v.body,v.created FROM reviews v JOIN members m ON m.id=v.author
    WHERE v.recipient=? AND v.hidden=0 AND v.id<? ORDER BY v.id DESC LIMIT 11`,member,before)
- return json({...summary,reviews:reviews.slice(0,10),more:reviews.length>10})
+ return json({...withBadge(summary),reviews:reviews.slice(0,10),more:reviews.length>10})
 }

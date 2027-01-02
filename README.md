@@ -64,3 +64,13 @@ Telefona kur menüsü, tarayıcı destekliyorsa kurulum istemi açar. iPhone’d
 Sunucu tarafındaki DENKLE_PUSH_KEY gizli değişkeni VAPID için P-256 özel JWK içerir. Yalnızca açık anahtar uygulamaya döner. Bu değeri kaynak kodda tutmayın. Cihazlar üye başına beş abonelikle sınırlıdır. Eşleşme bildirimleri yeni ilanlar için üretilir.
 
 Oturum açma Sites tarafından yönetilir. Google, Apple ve Microsoft hesap seçenekleri desteklenen ChatGPT giriş akışı üzerinden kullanılır. Denkle bağımsız OAuth istemcileri veya parola deposu barındırmaz.
+
+## Yakın ilan uyarıları
+
+[Yakın ilan uyarısı](https://denkle-takas.lemony-giant-6346.chatgpt.site/?uyari=1) ekranında ürün, il, isteğe bağlı ilçe ve 25, 50, 100 veya 250 km mesafe seçilir. Üye başına 20 özel arama kaydedilebilir. Yeni ilanın başlığı ve ürün türü, Türkçe harfler ve büyük küçük harf farkları giderilerek taranır. Her arama sözcüğü metinde geçmelidir. Aranan ürünler ve açıklama taranmaz. Mesafe hesabı haritayla aynı referans noktalarını kullanır. GPS koordinatları kaydedilmez.
+
+Kendi ilanınıza uyarı gelmez. Birden çok aramaya uyan veya aynı anda takas eşleşmesi oluşturan bir ilan için tek bildirim oluşur. Bildirim ilanı açar, varsa takas eşleşmeleri ilan içinde görünür. Bildirimler içindeki İlan uyarılarım ekranından uyarı kaldırılabilir. Önceki bildirimler saklanır.
+
+## Güven puanı
+
+Görünür değerlendirmelerin yıldız ortalaması yanında 100 üzerinden güven puanı gösterilir. Her farklı takas ortağının verdiği yıldızların ortalaması bir oy sayılır. Oyların ortalaması 20 ile çarpılıp en yakın tam sayıya yuvarlanır. İlk değerlendirmeden önce puan gösterilmez. En az üç farklı değerlendirici ve 80 puan Güvenilir takasçı, en az on farklı değerlendirici ve 90 puan Usta takasçı rozeti kazandırır. En yüksek uygun rozet gösterilir. Gizlenen yorumlar puandan ve farklı değerlendirici sayısından çıkar. Rozet kimlik veya teslim garantisi vermez.

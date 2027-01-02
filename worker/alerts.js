@@ -32,8 +32,11 @@ async function pushWakeups(env,members,q,rows){
  }))
 }
 async function alertApi({path,post,b,env,uid,q,rows}){
+ if(path==='/api/watches')return watchApi({uid,post,b,q,rows})
  if(path==='/api/alerts'&&!post){
-  const feed=await rows(`SELECT id,kind,room,item,seen,created FROM alerts WHERE member=? ORDER BY id DESC LIMIT 100`,uid)
+  const feed=await rows(`SELECT a.id,CASE WHEN a.nearby=1 THEN 'nearby' ELSE a.kind END AS kind,a.room,a.item,a.seen,a.created,
+    l.title,l.city,l.district FROM alerts a LEFT JOIN listings l ON a.nearby=1 AND l.id=a.item AND l.hidden=0 AND l.state='open'
+    WHERE a.member=? ORDER BY a.id DESC LIMIT 100`,uid)
   return json({feed,pushKey:env.DENKLE_PUSH_KEY?publicKey(JSON.parse(env.DENKLE_PUSH_KEY)):null})
  }
  if(path==='/api/seen'&&post){
@@ -59,20 +62,54 @@ async function alertApi({path,post,b,env,uid,q,rows}){
 function notifier({uid,ctx,env,q,rows}){
  return async (kind,room=null,item=null)=>{
   try{
-   let recipients=[]
+   let recipients=[],watchers=new Set()
    if(kind==='match'){
     const list=(await rows("SELECT id,owner,kind,wants FROM listings WHERE state='open' AND hidden=0 ORDER BY id DESC LIMIT 500"))
       .map(i=>({...i,wants:JSON.parse(i.wants)})).filter(i=>i.owner!==uid||i.id===item)
     const paths=findTrades(list,uid)
-    recipients=[...new Set(paths.flatMap(path=>path.map(i=>i.owner)))]
+    watchers=new Set(await watchRecipients(rows,uid,item))
+    recipients=[...new Set([...paths.flatMap(path=>path.map(i=>i.owner)),...watchers])]
    }else{
     recipients=(await rows('SELECT member FROM participants WHERE room=? AND member!=?',room,uid)).map(p=>p.member)
    }
    if(!recipients.length)return
-   await q(`INSERT INTO alerts(member,kind,room,item) SELECT value,?,?,? FROM json_each(?)`,kind,room,item,JSON.stringify(recipients)).run()
+   const entries=recipients.map(id=>[id,+watchers.has(id)])
+   await q(`INSERT INTO alerts(member,nearby,kind,room,item)
+    SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),?,?,? FROM json_each(?)`,kind,room,item,JSON.stringify(entries)).run()
    const send=pushWakeups(env,recipients,q,rows).catch(()=>console.error('Push delivery failed'))
    if(ctx?.waitUntil)ctx.waitUntil(send)
    else await send
   }catch(err){console.error('Notification unavailable',err.name)}
  }
+}
+
+// Only a chosen administrative area is stored. Device coordinates never leave the browser.
+async function watchApi({uid,post,b,q,rows}){
+ if(!post)return json(await rows('SELECT id,query,city,district,radius FROM watches WHERE member=? ORDER BY id DESC',uid))
+ if(b.remove!==undefined){
+  const r=await q('DELETE FROM watches WHERE id=? AND member=?',number(b.remove),uid).run()
+  check(r.meta.changes,404,'İlan uyarısı bulunamadı.')
+  return json({ok:true})
+ }
+ const query=clean(b.query,90,2),city=clean(b.city,32),district=clean(b.district??'',32,0)
+ const province=provinces.find(p=>p.name===city)
+ check(province&&(!district||province.districts.some(d=>d[0]===district)),400,'Geçerli bir il ve ilçe seç.')
+ check([25,50,100,250].includes(b.radius))
+ const terms=[...new Set(key(query).match(/[\p{L}\p{N}]+/gu)||[])].sort()
+ check(terms.join('').length>=2,400,'En az iki harf veya rakam gir.')
+ const result=await q(`INSERT OR IGNORE INTO watches(member,query,terms,city,district,radius)
+  SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM watches WHERE member=?)<20`,
+  uid,query,JSON.stringify(terms),city,district,b.radius,uid).run()
+ check(result.meta.changes,409,'Bu uyarı zaten var veya 20 uyarı sınırına ulaştın.')
+ return json({ok:true})
+}
+async function watchRecipients(rows,uid,item){
+ const [listing]=await rows("SELECT title,kind,city,district FROM listings WHERE id=? AND state='open' AND hidden=0",item)
+ if(!listing)return []
+ const point=pointFor(listing.city,listing.district)
+ if(!point)return []
+ const matches=await rows(`SELECT member,city,district,radius FROM watches w
+  WHERE member!=? AND NOT EXISTS(SELECT 1 FROM json_each(w.terms) t WHERE instr(?,t.value)=0)`,
+  uid,key(listing.title+' '+listing.kind))
+ return matches.filter(w=>distance(point,pointFor(w.city,w.district))<=w.radius).map(w=>w.member)
 }
