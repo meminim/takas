@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 const nodes=new Map(),events={}
 function el(sel){
- if(!nodes.has(sel))nodes.set(sel,{value:'',innerHTML:'',append(){},querySelectorAll(){return []},addEventListener(){},querySelector:el,focus(){},scrollIntoView(){},showModal(){this.open=true},close(){this.open=false}})
+ if(!nodes.has(sel))nodes.set(sel,{value:'',innerHTML:'',setAttribute(){},append(){},querySelectorAll(){return []},addEventListener(){},querySelector:el,focus(){},scrollIntoView(){},showModal(){this.open=true},close(){this.open=false}})
  return nodes.get(sel)
 }
 globalThis.document={querySelector:el,querySelectorAll:()=>[],addEventListener:(event,cb)=>events[event]=cb,body:el('body')}
@@ -94,4 +94,41 @@ test('Teslimi onaylama ve doğru takas ortağını puanlama',async()=>{
  await click('rate',r.id)
  assert.match(dialog(),/Ozan #2/);assert.match(dialog(),/Gitar/)
  assert.equal(dialog().match(/type="radio"/g).length,5)
+})
+
+test('Haritada 81 il, 973 ilçe ve yakınlık filtresi',async()=>{
+ const {provinces,pointFor,nearby,distance,drawMap}=await import('./web/nearby.js')
+ assert.equal(new Set(provinces.map(p=>p.name)).size,81)
+ assert.equal(provinces.reduce((n,p)=>n+p.districts.length,0),973)
+ const kadikoy=pointFor('istanbul','kadikoy')
+ assert.deepEqual(kadikoy,[40.9913,29.0246])
+ assert.ok(distance(kadikoy,pointFor('Ankara'))>300)
+ assert.equal(nearby([{city:'İstanbul',district:'Kadıköy'},{city:'Ankara'}],kadikoy,25).length,1)
+ assert.equal((drawMap([],'',null).match(/<path/g)||[]).length,81)
+})
+test('Harita, il seçimi, mesafe ve giriş seçenekleri',async()=>{
+ state.user=null;state.signed=false;state.items=[]
+ globalThis.fetch=async url=>Response.json(url.endsWith('home')?state:[])
+ await start(8)
+ el('#radius').value='25'
+ await click('map')
+ assert.match(el('#turkiye').innerHTML,/İstanbul/)
+ el('#originCity').onchange({target:{value:'İstanbul'}})
+ assert.match(el('#cards').innerHTML,/Kadıköy/)
+ assert.doesNotMatch(el('#cards').innerHTML,/Monstera/)
+ await click('map');assert.equal(el('#map').hidden,true)
+ await click('account')
+ assert.match(dialog(),/Google, Apple veya Microsoft/)
+})
+test('Çevrimdışı sayfa açılır, mesajlar ve oturum istekleri önbelleğe girmez',async()=>{
+ const listeners={}
+ globalThis.self={addEventListener:(name,cb)=>listeners[name]=cb}
+ globalThis.location.origin='https://denkle.test'
+ globalThis.caches={match:async url=>url==='/offline.html'?'offline':null}
+ globalThis.fetch=async()=>{throw new Error('offline')}
+ await import('./web/sw.js')
+ const navigate=url=>{let result;listeners.fetch({request:{mode:'navigate',method:'GET',url:location.origin+url},respondWith:value=>result=value});return result}
+ assert.equal(await navigate('/'),'offline')
+ assert.equal(navigate('/api/messages'),undefined)
+ assert.equal(navigate('/signin-with-chatgpt'),undefined)
 })

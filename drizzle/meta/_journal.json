@@ -15,6 +15,13 @@
       "when": 1798874000000,
       "tag": "0001_community",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798886000000,
+      "tag": "0002_notifications",
+      "breakpoints": true
     }
   ]
 }

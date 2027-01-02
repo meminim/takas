@@ -1,7 +1,11 @@
+import {provinces,pointFor,nearby,drawMap} from './nearby.js'
+let mapOpen=false,origin=null,originCity='',gpsRequest=0
 import {key,findTrades} from './matcher.js'
 import {categories,conditions,stock,kinds} from './catalog.js'
 const $=s=>document.querySelector(s),modal=$('dialog')
 const icons={
+map:'m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zm6-2v15m6-12v15',
+bell:'M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7m5 10q2 3 4 0',
 heart:'M20 5c-2.6-2.5-6-1.7-8 1C9 2 3 3 2 8c-1 4 3 8 10 13 7-5 13-11 8-16Z',
 down:'m6 9 6 6 6-6',plus:'M12 5v14M5 12h14',search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
 pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -47,19 +51,25 @@ function refresh(){
   draw()
 }
 const pic=i=>`<span class="photo">${i.picture?`<img loading="lazy" alt="" src="${esc(i.picture)}">`:icon(i.cat)}</span>`
+const distanceLine=i=>mapOpen&&origin&&Number.isFinite(i.km)?`<span class="distance">${icon('pin')}${esc(i.district||i.city)} · ≈ ${Math.round(i.km)} km</span>`:''
 const meta=i=>`<span class="meta">${icon('pin')}${esc([i.district,i.city].filter(Boolean).join(', '))} · ${conditions[i.condition]}</span>`
 function card(i){
   const saved=state.favs.includes(i.id)
-  if(example)return `<article class="card"><button class="open" data-act="sample" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong><span class="want">${icon("swap")}${esc(i.wants[0])}</span><span class="badge label">Örnek</span></button></article>`
-  return `<article class="card"><button class="open" data-act="detail" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong><span class="want">${icon('swap')}<span>${esc(i.wants.join(', '))}</span></span>${meta(i)}<span class="repLine">${esc(i.name)} · ${score(i)}</span></button>
+  if(example)return `<article class="card"><button class="open" data-act="sample" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong>${distanceLine(i)}<span class="want">${icon("swap")}${esc(i.wants[0])}</span><span class="badge label">Örnek</span></button></article>`
+  return `<article class="card"><button class="open" data-act="detail" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong>${distanceLine(i)}<span class="want">${icon('swap')}<span>${esc(i.wants.join(', '))}</span></span>${meta(i)}<span class="repLine">${esc(i.name)} · ${score(i)}</span></button>
   <button class="circle fav ${saved?'saved':''}" aria-label="${esc(i.title)} favorisi" aria-pressed="${saved}" data-act="fav" data-id="${i.id}">${icon('heart')}</button></article>`
 }
 function draw(){
   $('.categories').innerHTML=categories.map((c,n)=>`<button data-act="cat" data-id="${n}" aria-pressed="${cat===n}">${icon(n)}${c}</button>`).join('')
-  const set=items.filter(i=>(!cat||cat===i.cat)&&(!city||city===i.city)&&(!condition||condition===conditions[i.condition])&&(!wanted||i.wants.includes(wanted))&&
+  let set=items.filter(i=>(!cat||cat===i.cat)&&(!city||city===i.city)&&(!condition||condition===conditions[i.condition])&&(!wanted||i.wants.includes(wanted))&&
     (tab==='home'||(tab==='mine'?mine(i):state.favs.includes(i.id)))&&key([i.title,i.kind,i.description,categories[i.cat]].join(' ')).includes(key(query)))
   if($('#sort').value==='oldest')set.reverse()
   if($('#sort').value==='name')set.sort((a,b)=>a.title.localeCompare(b.title,'tr'))
+  if(mapOpen){
+   set=nearby(set,origin,Number($('#radius').value)||Infinity)
+   $('#turkiye').innerHTML=drawMap(set,originCity,origin)
+   $('#mapStatus').textContent=(origin?(originCity||'Konumun')+' · '+set.length+' ilan, yakından uzağa':'Haritadan bir il seç veya konumunu kullan.')
+  }
   $('#heading').textContent=example?'Örnek ilanlar':tab==='favs'?'Favorilerim':tab==='mine'?'İlanlarım':query?'Sonuçlar':cat||city||condition||wanted?'İlanlar':'Son ilanlar'
   $('#filterLabel').textContent='Filtrele'+(condition||wanted?' •':'')
   const tags=[query,city,condition,wanted&&'Aranan: '+wanted]
@@ -68,7 +78,7 @@ function draw(){
   $('#cards').innerHTML=set.map(card).join('')||`<div class="empty">${(!cat&&!tags.some(Boolean)&&personal)||'Bu seçimlere uygun ilan bulunamadı.'}${btn('home','Tüm ilanları göster')}</div>`
 }
 function reset(t='home'){
-  tab=t;query=city=wanted=condition='';cat=0;$('#query').value='';$('#sort').value='latest';$('#city').value='';$('.categories').scrollLeft=0;refresh()
+  closeMap();tab=t;query=city=wanted=condition='';cat=0;$('#query').value='';$('#sort').value='latest';$('#city').value='';$('.categories').scrollLeft=0;refresh()
 }
 function show(title,html){
   clearInterval(poll);currentRoom=null;document.body.append($('#toast'));modal.innerHTML=`<div class="top row"><h2 id="modalTitle">${esc(title)}</h2><button class="circle" aria-label="Kapat" data-act="close">${icon('x')}</button></div><div class="body">${html}</div>`
@@ -108,7 +118,7 @@ function add(target){
  ${field('Sende ne var?','<input list="kinds" required name="kind" maxlength="48" placeholder="Ürün türü, örn. Bisiklet">')}
  ${field('Karşılığında ne istiyorsun?',`<input list="kinds" required name="wants" maxlength="150" value="${target?esc(target.kind):''}" placeholder="Örn. Gitar, Çadır">`)}
  <p>Ürün türlerini listeden seçebilir veya yazabilirsin. Alternatifleri virgülle ayır.</p>
- <div class="two">${field('Şehir','<input required name="city" maxlength="32" placeholder="İstanbul">')}${field('İlçe (isteğe bağlı)','<input name="district" maxlength="32" placeholder="Kadıköy">')}</div>
+ <div class="two">${field('İl',`<select required name="city" id="newCity"><option value="">İl seç</option>${opts(provinces.map(p=>p.name))}</select>`)}${field('İlçe (isteğe bağlı)','<select name="district" id="newDistrict"><option value="">İlçe seç</option></select>')}</div>
  ${field('Açıklama','<textarea name="description" maxlength="600" rows="2" placeholder="Ürünün özelliklerini anlat."></textarea>')}
  ${field('Fotoğraf (isteğe bağlı)','<input name="picture" type="file" accept="image/jpeg,image/png,image/webp">')}
  <p role="alert" class="danger" id="err"></p><button class="primary">İlanı yayımla</button></form>`)
@@ -143,14 +153,16 @@ function profile(){
 function account(){
  if(!state.signed){
   show('Denkle’ye giriş yap',`<p>İlan ver, diğer üyelerle konuş ve takas tekliflerini yönet.</p>
-  <a class="primary" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fprofil%3D1">ChatGPT ile giriş yap</a>
+  <div class="authBox"><strong>Google, Apple veya Microsoft</strong><p>Sonraki ekranda ChatGPT hesabınla kullandığın giriş yöntemini seç. Açık oturumun varsa doğrudan Denkle’ye dönebilirsin.</p>
+  <a class="primary" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fprofil%3D1">ChatGPT ile devam et</a></div>
+  ${btn('install','Telefona kur','outline')}
   ${btn('how','Nasıl çalışır?')}<a href="demo.html">Örnek hesapla dene</a>`)
   return
  }
  if(!state.user)return profile()
  show('Hesabım',`<div><h3>${esc(state.user.name)} · #${state.user.id}</h3><p>${state.items.filter(mine).length} aktif ilan</p></div>
  ${state.user.admin?btn('dashboard','Yönetim paneli','primary','open'):''}
- ${btn('reputation','Puanım ve yorumlarım','menu',state.user.id)}${btn('myReports','Bildirimlerim','menu')}
+ ${btn('reputation','Puanım ve yorumlarım','menu',state.user.id)}${btn('alerts','Bildirimler','menu')}${btn('myReports','Şikâyetlerim','menu')}${btn('install','Telefona kur','menu')}
  ${btn('mine','İlanlarım','menu')}${btn('inbox','Mesajlar ve takas teklifleri','menu')}${btn('matches','Eşleşmelerim','menu')}${btn('favs','Favorilerim','menu')}${btn('profile','Profilimi düzenle','menu')}${btn('how','Nasıl çalışır?','menu')}${signout}`)
 }
 const statuses={chat:'Özel mesaj',pending:'Onay bekliyor',accepted:'Takas onaylandı',cancelled:'İptal edildi',expired:'İlan kapandı'}
@@ -224,7 +236,7 @@ document.addEventListener('click',async e=>{
  const a=el.dataset.act,id=el.dataset.id,i=byId(id)
  try{
  if(a==='retry'){await start();return}
- if(['favs','mine','fav','bookmark','inbox','matches','add','chat','offer','related','account','report'].includes(a)){
+ if(['alerts','favs','mine','fav','bookmark','inbox','matches','add','chat','offer','related','account','report'].includes(a)){
   if(!ready)await reload()
   if(!state.user)return account()
  }
@@ -233,6 +245,16 @@ document.addEventListener('click',async e=>{
    modal.close();reset(a);if(a==='home')window.scrollTo(0,0);else $('#results').scrollIntoView();return
  }
  switch(a){
+ case 'map':toggleMap();break
+ case 'locate':locate();break
+ case 'province':setOrigin(provinces[Number(id)].name);break
+ case 'install':installInfo();break
+ case 'installNow':await installNow();break
+ case 'alerts':await alertsView();break
+ case 'refreshAlerts':await alertsView();break
+ case 'alert':await visitAlert(Number(id));break
+ case 'allSeen':if(feed.length){await api('seen',{through:feed[0].id});await alertsView()}break
+ case 'push':el.disabled=true;await changePush();break
  case 'rules':rules();break
  case 'reputation':await reputation(id);break
  case 'report':reportForm(id);break
@@ -295,7 +317,7 @@ document.addEventListener('submit',async e=>{
  if(f.id==='reportForm'){
    const [kind,target]=f.dataset.key.split(':')
    await api('report',{kind,target:Number(target),reason:data.reason,detail:data.detail})
-   show('Bildirimin alındı',`<p>Yönetici incelemesinin sonucunu Bildirimlerim ekranından takip edebilirsin.</p>${btn('myReports','Bildirimlerim','primary')}`);return
+   show('Bildirimin alındı',`<p>Yönetici incelemesinin sonucunu Şikâyetlerim ekranından takip edebilirsin.</p>${btn('myReports','Şikâyetlerim','primary')}`);return
  }
  if(f.id==='decisionForm'){
    if(!e.submitter?.value)return
@@ -343,6 +365,9 @@ async function start(){
    account()
   }
   await getRooms()
+  if(new URLSearchParams(location.search).has('harita'))toggleMap()
+  if(new URLSearchParams(location.search).has('bildirim'))await alertsView()
+  else if(state.user)await fetchAlerts(false)
  }catch(e){
   if(!ready)$('#cards').innerHTML=`<div class="empty">İlanlar yüklenemedi.${btn('retry','Tekrar dene')}</div>`
   fail(e)
@@ -394,7 +419,7 @@ function reportForm(id){
 }
 async function myReports(){
  const list=await api('my-reports')
- show('Bildirimlerim',list.map(r=>`<div class="trade"><div class="row"><b class="flex">${targetName[r.kind]} · #${r.id}</b><span class="badge">${reportState[r.status]}</span></div><p>${esc(r.reason)} · ${day(r.created)}</p></div>`).join('')||'<p>Henüz bir bildirim göndermedin.</p>')
+ show('Şikâyetlerim',list.map(r=>`<div class="trade"><div class="row"><b class="flex">${targetName[r.kind]} · #${r.id}</b><span class="badge">${reportState[r.status]}</span></div><p>${esc(r.reason)} · ${day(r.created)}</p></div>`).join('')||'<p>Henüz bir bildirim göndermedin.</p>')
 }
 let queue
 async function dashboard(page='open'){
@@ -434,9 +459,146 @@ function rules(){
  show('Topluluk kuralları',`<h3>Takas edilemeyen ürünler</h3>
  <p>Silah, mühimmat, patlayıcı, uyuşturucu, reçeteli ilaç, tütün, alkollü içki, çalıntı veya sahte ürün, kimlik belgesi ve banka kartı ilanı verme.</p>
  <p>Bu kurallar takasta istediğin ürünler için de geçerli. İlan metinlerinde yasaklı ifadeler otomatik kontrol edilir.</p>
- <h3>İçerik bildirimi</h3><p>İlan, mesaj veya yorumdaki Bildir düğmesini kullan. Sonucu Hesabım içindeki Bildirimlerim bölümünde görebilirsin.</p>
+ <h3>İçerik bildirimi</h3><p>İlan, mesaj veya yorumdaki Bildir düğmesini kullan. Sonucu Hesabım içindeki Şikâyetlerim bölümünde görebilirsin.</p>
  <h3>Değerlendirmeler</h3><p>Herkes teslim aldığını doğruladıktan sonra ürünü aldığın üyeye 1–5 yıldız verebilirsin. Yalnızca kendi takas deneyimini anlat. Adres, telefon ve özel konuşmaları paylaşma.</p>`)
 }
 
 
+
+function closeMap(){
+ mapOpen=false;gpsRequest++;origin=null;originCity=''
+ $('#map').hidden=true;$('#mapToggle').setAttribute('aria-expanded','false')
+ $('#sort').disabled=false;$('#originCity').value='';$('#locate').disabled=false
+}
+function toggleMap(){
+ if(!items)return
+ if(mapOpen)closeMap()
+ else{
+  mapOpen=true;$('#map').hidden=false;$('#mapToggle').setAttribute('aria-expanded','true')
+  $('#originCity').innerHTML='<option value="">İl seç</option>'+opts(provinces.map(p=>p.name))
+  if(city&&pointFor(city)){setOrigin(city);return}
+ }
+ draw()
+}
+function setOrigin(name,gps=null){
+ gpsRequest++;$('#locate').disabled=false
+ originCity=name;origin=gps||pointFor(name)
+ $('#originCity').value=name;$('#sort').disabled=!!origin
+ city=$('#city').value=''
+ draw()
+}
+function locate(){
+ if(!navigator.geolocation){$('#mapStatus').textContent='Konum kullanılamıyor. Haritadan bir il seç.';return}
+ const turn=++gpsRequest
+ $('#locate').disabled=true;$('#mapStatus').textContent='Konumun belirleniyor…'
+ navigator.geolocation.getCurrentPosition(pos=>{
+  if(turn===gpsRequest)setOrigin('',[pos.coords.latitude,pos.coords.longitude])
+ },()=>{
+  if(turn!==gpsRequest)return
+  $('#locate').disabled=false;$('#mapStatus').textContent='Konum alınamadı. Başlangıç ilini kendin seçebilirsin.'
+ },{timeout:10000,maximumAge:60000,enableHighAccuracy:false})
+}
+$('#originCity').onchange=e=>setOrigin(e.target.value)
+$('#radius').onchange=draw
+document.addEventListener('change',e=>{
+ if(e.target.id!=='newCity')return
+ const p=provinces.find(t=>t.name===e.target.value)
+ $('#newDistrict').innerHTML='<option value="">İlçe seç</option>'+opts((p?.districts||[]).map(d=>d[0]))
+})
+
+let installPrompt=null,registration=null,feed=[],pushKey='',lastAlert=null,enabled=false
+const messages={match:'Yeni takas eşleşmesi',message:'Yeni mesaj',offer:'Yeni takas teklifi',accepted:'Takas onaylandı',cancelled:'Teklif iptal edildi',vote:'Bir katılımcı onay verdi'}
+const installed=()=>window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+function installInfo(){
+ const steps=installed()?'<p>Bu cihazda uygulama olarak kullanıyorsun.</p>':`${installPrompt?btn('installNow','Denkle’yi yükle','primary'):''}
+ <div class="note"><strong>iPhone ve iPad</strong><p>Safari’de Paylaş menüsünü aç. Ana Ekrana Ekle seçeneğine dokun ve Ekle ile onayla.</p></div>
+ <div class="note"><strong>Android</strong><p>Chrome menüsünden Ana ekrana ekle veya Uygulamayı yükle seçeneğini kullan.</p></div>`
+ show('Denkle’yi kur',`<div class="row"><img class="installIcon" src="/icon-192.png" alt=""><b>Denkle · Takas Platformu</b></div>${steps}<p>Güncel ilanlar ve mesajlar için internet gerekir. Bağlantın yokken örnek ilanları inceleyebilirsin.</p>`)
+}
+async function installNow(){
+ if(!installPrompt)return installInfo()
+ const prompt=installPrompt;installPrompt=null
+ await prompt.prompt()
+ if((await prompt.userChoice).outcome==='accepted'){modal.close();notify('Denkle yükleniyor.')}
+ else installInfo()
+}
+async function fetchAlerts(announce){
+ if(!state.user)return
+ const result=await api('alerts')
+ feed=result.feed||[];pushKey=result.pushKey
+ const unread=feed.filter(a=>!a.seen).length
+ $('#unread').hidden=!unread;$('#unread').textContent=unread>99?'99+':unread
+ const newest=feed[0]
+ if(announce&&newest&&!newest.seen&&lastAlert!==null&&newest.id>lastAlert){
+  if(newest.room!==currentRoom)notify(messages[newest.kind])
+  if(feed.some(a=>a.id>lastAlert&&['match','accepted'].includes(a.kind)))await reload()
+  await getRooms()
+ }
+ lastAlert=newest?.id||0
+}
+function pushAvailable(){
+ return !!(pushKey&&registration?.pushManager&&'Notification' in window&&'PushManager' in window)
+}
+async function alertsView(){
+ if(!state.user)return account()
+ await fetchAlerts(false)
+ const webPush=pushAvailable()
+ const sub=webPush?await registration.pushManager.getSubscription():null
+ enabled=!!sub&&localStorage.getItem('denkle-device')===String(state.user.id)
+ let pushControl=webPush?btn('push',enabled?'Cihaz bildirimlerini kapat':'Cihaz bildirimlerini aç','outline'):'<p class="note">Cihaz bildirimleri bu tarayıcıda kullanılamıyor. Uygulama içi bildirimler açık.</p>'
+ if(isIOS()&&!installed())pushControl=`<p class="note">iPhone’da cihaz bildirimleri için Denkle’yi ana ekrana ekleyip simgesinden aç.</p>${btn('install','Kurulum adımları')}`
+ show('Bildirimler',`${pushControl}<div class="row">${btn('refreshAlerts','Yenile','linkBtn flex')}${feed.some(a=>!a.seen)?btn('allSeen','Tümünü okundu say','linkBtn'):''}</div>
+ ${feed.map(a=>`<button class="thread alertItem ${a.seen?'':'unseen'}" data-act="alert" data-id="${a.id}"><strong>${messages[a.kind]}</strong><span>${a.seen?'':'Okunmadı · '}${new Date(a.created*1000).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})}</span></button>`).join('')||'<p class="note">Henüz bildirim yok. Yeni bir mesaj, teklif veya eşleşme geldiğinde burada göreceksin.</p>'}`)
+}
+async function visitAlert(id){
+ const a=feed.find(n=>n.id===id)
+ if(!a)return
+ await api('seen',{id})
+ await fetchAlerts(false)
+ if(a.kind==='match'){
+  await reload()
+  if(!example&&trades.some(p=>matcher(p,a.item)))matches(a.item)
+  else show('Eşleşme değişti',`<p>Bu ürün için artık uygun eşleşme yok.</p>${btn('matches','Güncel eşleşmeler')}`)
+ }else await room(a.room)
+}
+async function disconnectDevice(){
+ const sub=await registration?.pushManager?.getSubscription()
+ if(sub){
+  try{await api('device',{endpoint:sub.endpoint,enabled:false})}
+  finally{await sub.unsubscribe()}
+ }
+ localStorage.removeItem('denkle-device')
+}
+async function changePush(){
+ if(enabled)await disconnectDevice()
+ else{
+  if(await Notification.requestPermission()!=='granted'){
+   notify('Bildirim izni verilmedi. Tarayıcı ayarlarından değiştirebilirsin.');return
+  }
+  const raw=atob(pushKey.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-pushKey.length%4)%4))
+  const sub=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))})
+  try{
+   await api('device',{endpoint:sub.endpoint,enabled:true})
+   localStorage.setItem('denkle-device',String(state.user.id))
+  }catch(e){await sub.unsubscribe();throw e}
+ }
+ await alertsView()
+}
+if(typeof window.addEventListener==='function'){
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event})
+ window.addEventListener('appinstalled',()=>{installPrompt=null;notify('Denkle kuruldu.')})
+ if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(reg=>{registration=reg}).catch(()=>{})
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='alerts')alertsView().catch(fail)})
+ }
+ document.addEventListener('click',async event=>{
+  const link=event.target.closest('a[href^="/signout-with-chatgpt"]')
+  if(!link||!registration||!localStorage.getItem('denkle-device'))return
+  event.preventDefault()
+  try{await disconnectDevice()}finally{window.open(link.href,'_top')}
+ })
+ setInterval(()=>{if(!document.hidden&&state.user)fetchAlerts(true).catch(()=>{})},25000)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)fetchAlerts(true).catch(()=>{})})
+}
 start()

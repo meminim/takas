@@ -1,0 +1,36 @@
+{
+  "id": "/",
+  "name": "Denkle | Takas Platformu",
+  "short_name": "Denkle",
+  "lang": "tr",
+  "description": "Yakınındaki ilanları keşfet ve ürünlerini takas et.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6639ea",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Harita",
+      "url": "/?harita=1"
+    },
+    {
+      "name": "Bildirimler",
+      "url": "/?bildirim=1"
+    }
+  ]
+}

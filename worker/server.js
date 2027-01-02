@@ -28,7 +28,7 @@ function asset(path){
   'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"
  }})
 }
-async function route(req,env){
+async function route(req,env,ctx){
  const {pathname:path,origin}=new URL(req.url)
  const post=req.method==='POST'
  check(post||req.method==='GET'||req.method==='HEAD',405)
@@ -77,6 +77,9 @@ async function route(req,env){
   }
  }
  check(uid,403,memberRequired)
+ const alertResponse=await alertApi({path,post,b,env,uid,q,rows})
+ if(alertResponse)return alertResponse
+ const emit=notifier({uid,ctx,env,q,rows})
  const result=await community({uid,post,path,req,admin,db,q,rows,one,b})
  if(result)return result
  if(!post&&path==='/api/rooms'){
@@ -114,6 +117,7 @@ async function route(req,env){
    await env.BUCKET.put(photo,bytes,{httpMetadata:{contentType:'image/jpeg'}})
   }
   const result=await q('INSERT INTO listings(owner,title,kind,cat,condition,city,district,wants,description,photo) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id',...fields,photo).first()
+  await emit('match',null,result.id)
   return json(result)
  }
  if(path==='/api/favorite'){
@@ -163,6 +167,7 @@ async function route(req,env){
   ])
   const created=await active()
   check(created,409,closed)
+  if(!dm&&created.id===room)await emit('offer',room)
   return json(created)
  }
  if(path==='/api/send'){
@@ -172,6 +177,7 @@ async function route(req,env){
    (SELECT count(*) FROM messages WHERE sender=? AND sent>unixepoch()-60)<30
    AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status IN ('chat','pending','accepted'))`,room,uid,body,uid,room).run()
   check(result.meta.changes,409,'Sohbet kapalı veya mesaj sınırına ulaştın.')
+  await emit('message',room)
   return json({ok:true})
  }
  if(path==='/api/respond'){
@@ -181,10 +187,11 @@ async function route(req,env){
   if(!b.accept){
    const r=await q("UPDATE rooms SET status='cancelled' WHERE id=? AND status='pending'",room).run()
    check(r.meta.changes,409,conflict)
+   await emit('cancelled',room)
    return json({ok:true})
   }
   // Approval, unanimous decision, reservation and invalidation are a single D1 transaction.
-  const [vote]=await db.batch([
+  const [vote,locked]=await db.batch([
    q(`UPDATE participants SET approved=1 WHERE room=? AND member=? AND approved=0
     AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='pending')`,room,uid,room),
    q(`UPDATE rooms SET status='accepted' WHERE id=? AND status='pending'
@@ -195,12 +202,13 @@ async function route(req,env){
    (SELECT p.room FROM participants p JOIN listings l ON l.id=p.item WHERE l.state!='open' AND p.item IN (SELECT item FROM participants WHERE room=?))`,room)
   ])
   check(vote.meta.changes,409,conflict)
+  await emit(locked.meta.changes?'accepted':'vote',room)
   return json({ok:true})
  }
  throw new Problem(404,'İşlem bulunamadı.')
 }
-export default {async fetch(req,env){
- try{return await route(req,env)}catch(e){
+export default {async fetch(req,env,ctx){
+ try{return await route(req,env,ctx)}catch(e){
   if(e instanceof Problem)return json({error:e.message},e.status)
   console.error('Denkle request failed',new URL(req.url).pathname,e.name)
   return json({error:'İşlem tamamlanamadı. Lütfen tekrar dene.'},500)

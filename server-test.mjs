@@ -7,6 +7,7 @@ function fixture(){
  const db=new DatabaseSync(':memory:')
  db.exec(readFileSync('drizzle/0000_denkle.sql','utf8'))
  db.exec(readFileSync("drizzle/0001_community.sql","utf8"))
+ db.exec(readFileSync("drizzle/0002_notifications.sql","utf8"))
  const objectStore=new Map()
  const env={DENKLE_OWNER:'admin@example.test',DB:{prepare(sql){
     const s=db.prepare(sql); let params=[]
@@ -29,7 +30,7 @@ function fixture(){
  }
  const profile=id=>api(id,'profile',{name:'Üye '+id})
  const list=async(id,kind,wants,picture)=>(await api(id,'list',{kind,wants,title:kind,condition:0,cat:1,city:'İzmir',picture})).id
- return {api,profile,list}
+ return {api,profile,list,env}
 }
 test('Ziyaretçi yalnızca okur, sadece kendi profilini düzenler',async()=>{
  const {api,profile,list}=fixture()
@@ -194,4 +195,58 @@ test('Yasaklı ürünler ve özel kurallar, Türkçe ve noktalama',async()=>{
  await api(1,'list',{...data,title:'Test ifadesi'},422)
  await api(99,'terms',{remove:(await api(99,'admin')).terms[0].id})
  await api(1,'list',{...data,title:'Test ifadesi'})
+})
+
+test('Bildirimler yalnızca ilgili üyeye gider ve okundu durumu kişiseldir',async()=>{
+ const {api,room}=await deal(true)
+ const feed=async uid=>(await api(uid,'alerts')).feed
+ await api(0,'alerts',undefined,401)
+ assert.deepEqual(await feed(99),[])
+ assert.equal((await feed(1))[0].kind,'match')
+ assert.deepEqual((await feed(2)).map(a=>a.kind),['offer','match'])
+ await api(2,'send',{room,body:'Buluşalım'})
+ assert.equal((await feed(2)).length,2)
+ const a=(await feed(1))[0]
+ assert.equal(a.kind,'message')
+ assert.ok(!JSON.stringify(a).includes('Buluşalım'))
+ await api(3,'seen',{id:a.id})
+ assert.equal((await feed(1))[0].seen,0)
+ await api(1,'seen',{through:a.id})
+ assert.ok((await feed(1)).every(v=>v.seen===1))
+ await api(2,'respond',{room,accept:true})
+ assert.equal((await feed(1))[0].kind,'vote')
+ await api(3,'respond',{room,accept:true})
+ assert.equal((await feed(1))[0].kind,'accepted')
+})
+test('Web Push izni, cihazı kaldırma ve içeriksiz teslim isteği',async t=>{
+ const {api,env,room}=await deal()
+ const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+ env.DENKLE_PUSH_KEY=JSON.stringify(await crypto.subtle.exportKey('jwk',keys.privateKey))
+ const endpoint='https://fcm.googleapis.com/fcm/send/test-device'
+ const calls=[]
+ t.mock.method(globalThis,'fetch',async (url,opts)=>{calls.push([url,opts]);return new Response(null,{status:201})})
+ await api(1,'device',{enabled:true,endpoint:'https://example.org/test'},400)
+ await api(1,'device',{enabled:true,endpoint})
+ const feed=await api(1,'alerts')
+ assert.equal(feed.pushKey.length,87)
+ await api(2,'send',{room,body:'Özel mesaj'})
+ assert.equal(calls.length,1)
+ assert.equal(calls[0][0],endpoint);assert.equal(calls[0][1].body.length,0)
+ assert.ok(calls[0][1].headers.Authorization.endsWith('k='+feed.pushKey))
+ await api(1,'device',{enabled:false,endpoint})
+ await api(2,'send',{room,body:'Bir diğer mesaj'})
+ assert.equal(calls.length,1)
+})
+test('PWA dosyaları, kurulum ve çevrimdışı içerik sunuluyor',async()=>{
+ const file=async path=>server.fetch(new Request('https://denkle.test/'+path),{})
+ const manifest=await file('manifest.webmanifest')
+ assert.match(manifest.headers.get('content-type'),/manifest/)
+ const m=await manifest.json();assert.equal(m.display,'standalone')
+ for(const i of m.icons){
+  const bytes=await (await file(i.src.slice(1))).arrayBuffer()
+  assert.equal(new DataView(bytes).getUint32(16),parseInt(i.sizes))
+ }
+ const sw=await (await file('sw.js')).text()
+ assert.match(sw,/notificationclick/)
+ assert.match(await (await file('offline.html')).text(),/Bağlantı yok/)
 })

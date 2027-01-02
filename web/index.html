@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Denkle | Her şeyin bir dengi var</title>
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#6639ea">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Denkle">
 <meta name="description" content="Tohumdan bisiklete, elindekileri takasa aç. Doğrudan ve zincirleme takas seçeneklerini Denkle ile keşfet.">
 <link rel="icon" href="simge.svg"><link rel="stylesheet" href="style.css">
 <link rel="preload" href="DMSans_700Bold.ttf" as="font" type="font/ttf" crossorigin>
@@ -12,7 +14,7 @@
 <header><div class="wrap row">
 <button data-act="home" aria-label="Denkle ana sayfa"><img class="logo" src="denkle.svg" alt="denkle."></button>
 <nav><button data-act="home" aria-current="page">Keşfet</button><button data-act="matches">Eşleşmelerim <small id="count"></small></button><button data-act="inbox">Mesajlarım <small hidden id="pending"></small></button></nav>
-<div class="actions row"><button data-act="favs" aria-label="Favorilerim" title="Favorilerim" class="circle" data-icon="heart"></button><button class="primary" data-act="add"><i data-icon="plus"></i>İlan ver</button><button class="account" aria-label="Hesabım ve menü" data-act="account"><b id="avatar">Giriş</b><i data-icon="down"></i></button></div>
+<div class="actions row"><button class="circle bell" data-act="alerts" aria-label="Bildirimler" title="Bildirimler"><i data-icon="bell"></i><small id="unread" hidden></small></button><button data-act="favs" aria-label="Favorilerim" title="Favorilerim" class="circle" data-icon="heart"></button><button class="primary" data-act="add"><i data-icon="plus"></i>İlan ver</button><button class="account" aria-label="Hesabım ve menü" data-act="account"><b id="avatar">Giriş</b><i data-icon="down"></i></button></div>
 </div></header>
 <main class="wrap">
 <section class="hero"><div class="intro"><h1>Her şeyin bir <em>dengi var.</em></h1>
@@ -26,10 +28,23 @@
 <div class="categories" aria-label="Kategoriler"></div>
 <section id="results">
 <div class="row tools"><h2 id="heading">Son ilanlar</h2>
-<div class="row options"><button class="outline" data-act="filters"><i data-icon="filter"></i><span id="filterLabel">Filtrele</span></button>
+<div class="row options"><button class="outline" id="mapToggle" data-act="map" aria-expanded="false" aria-controls="map"><i data-icon="map"></i>Harita</button><button class="outline" data-act="filters"><i data-icon="filter"></i><span id="filterLabel">Filtrele</span></button>
 <label class="outline"><i data-icon="sort"></i><select id="sort" aria-label="Sıralama"><option value="latest">En yeni</option><option value="oldest">En eski</option><option value="name">A'dan Z'ye</option></select><i data-icon="down"></i></label></div></div>
-<div id="sample"></div><div id="tags"></div><div id="cards" aria-live="polite">İlanlar yükleniyor…</div>
+<div id="sample"></div><div id="tags"></div><section id="map" class="map" aria-label="Yakındaki ilanlar" hidden>
+ <div class="mapMain">
+  <div class="mapCanvas" id="turkiye"></div>
+  <div class="byline"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap katkıcıları</a><a href="https://github.com/meminim/takas/blob/main/MAPS.md" target="_blank" rel="noopener">Veri kaynakları</a></div>
+ </div>
+ <div class="stack mapPanel">
+  <h3>Yakınımdaki ilanlar</h3>
+  <button class="primary" data-act="locate" id="locate"><i data-icon="pin"></i>Konumumu kullan</button>
+  <div class="mapFields"><label class="field">Başlangıç ili<select id="originCity"></select></label>
+  <label class="field">Mesafe<select id="radius"><option value="25">25 km</option><option value="50">50 km</option><option value="100" selected>100 km</option><option value="250">250 km</option><option value="0">Tüm mesafeler</option></select></label></div>
+  <div id="mapStatus" role="status"></div>
+  <p>Mesafeler ilçe veya il referans noktasına kuş uçuşu hesaplanır. Konumun cihazında kalır.</p>
+ </div>
+</section><div id="cards" aria-live="polite">İlanlar yükleniyor…</div>
 </section></main>
-<footer><div class="wrap row"><img class="logo" src="denkle.svg" alt="Denkle"><span>Bir avuç tohumla başladık.</span><button data-act="how">Nasıl çalışır?</button><button data-act="rules">Topluluk kuralları</button><button data-act="brand">Marka kimliği</button><button data-act="account">Hesabım</button></div></footer>
+<footer><div class="wrap row"><img class="logo" src="denkle.svg" alt="Denkle"><span>Bir avuç tohumla başladık.</span><button data-act="how">Nasıl çalışır?</button><button data-act="install">Telefona kur</button><button data-act="rules">Topluluk kuralları</button><button data-act="brand">Marka kimliği</button><button data-act="account">Hesabım</button></div></footer>
 <dialog aria-labelledby="modalTitle"></dialog><div role="status" id="toast"></div>
 </body></html>

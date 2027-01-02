@@ -50,3 +50,17 @@ Mesajlarım ekranında, onaylanmış takasın sohbeti içinden herkes teslim kay
 Hesabım içindeki Yönetim paneli, platformun kimliğini doğruladığı site sahibine ayrılır. Sunucu sahibi barındırma ortamında DENKLE_OWNER gizli değişkeniyle belirlenir. Sahiplik veya giriş e-postası değişirse bu değişkeni yenileyip yeniden dağıtın. Kimlik başlıklarını yalnızca güvenilir platform sağlamalıdır. Genel depoya hiçbir hesap bilgisi, ortam değişkeni değeri veya oturum anahtarı eklemeyin.
 
 Kurallar sekmesi yeni ilanlara uygulanacak ek yasaklı ifadeleri yönetir. Varsayılan ifadeler worker/community.js içindedir. Filtre başlık, tür, açıklama ve istenen ürünleri tarar. Fotoğraflar otomatik sınıflandırılmaz. Anahtar kelimeler yanlış eşleşebilir veya ihlalleri kaçırabilir. Demo yerel örneklerle çalışır ve canlı yönetim sistemine veri göndermez.
+
+## Harita ve kurulum
+
+[Harita](https://denkle-takas.lemony-giant-6346.chatgpt.site/?harita=1) görünümünde il seçin veya yalnızca isterseniz konum izni verin. Cihaz konumu sunucuya gönderilmez. Mesafeler yaklaşık değerlerdir. İlanların ilçe referansı, ilçe tanınmıyorsa il referansı kullanılır. Harita ve 973 ilçe için [kaynak ve lisans bilgisi](MAPS.md).
+
+Telefona kur menüsü, tarayıcı destekliyorsa kurulum istemi açar. iPhone’da Safari’nin Paylaş menüsünden Ana Ekrana Ekle seçeneğini kullanın. Servis çalışanı yalnızca herkese açık sabit kaynakları ve çevrimdışı örnekleri önbelleğe alır. Üye verileri, canlı ilanlar ve mesajlar için bağlantı gerekir.
+
+## Bildirimler ve giriş
+
+Çan simgesinden son 100 bildirimi görebilir ve isteğe bağlı cihaz bildirimlerini açabilirsiniz. Açık sayfada bildirimler 25 saniyede bir yenilenir. Uygulama içi bildirimler kalıcıdır. Web Push desteği tarayıcıya, cihaz iznine ve barındırma ortamının sağlayıcıya erişimine bağlıdır. Cihazlara gönderilen uyarı içeriksizdir. Mesaj metni bildirim sunucusuna aktarılmaz.
+
+Sunucu tarafındaki DENKLE_PUSH_KEY gizli değişkeni VAPID için P-256 özel JWK içerir. Yalnızca açık anahtar uygulamaya döner. Bu değeri kaynak kodda tutmayın. Cihazlar üye başına beş abonelikle sınırlıdır. Eşleşme bildirimleri yeni ilanlar için üretilir.
+
+Oturum açma Sites tarafından yönetilir. Google, Apple ve Microsoft hesap seçenekleri desteklenen ChatGPT giriş akışı üzerinden kullanılır. Denkle bağımsız OAuth istemcileri veya parola deposu barındırmaz.
