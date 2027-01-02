@@ -6,8 +6,9 @@ import server from './dist/server/index.js'
 function fixture(){
  const db=new DatabaseSync(':memory:')
  db.exec(readFileSync('drizzle/0000_denkle.sql','utf8'))
+ db.exec(readFileSync("drizzle/0001_community.sql","utf8"))
  const objectStore=new Map()
- const env={DB:{prepare(sql){
+ const env={DENKLE_OWNER:'admin@example.test',DB:{prepare(sql){
     const s=db.prepare(sql); let params=[]
     return {bind(...p){params=p;return this},first(){return s.get(...params)},all(){return {results:s.all(...params)}},run(){return {meta:s.run(...params)}}}
    },batch(stmts){
@@ -20,6 +21,7 @@ function fixture(){
  async function api(id,url,data,code=200,origin='https://denkle.test'){
   const h={'Content-Type':'application/json','Origin':origin,'X-Denkle':'1'}
   if(id)h['oai-authenticated-user-id']='test-only-'+id
+  if(id===99)h['oai-authenticated-user-email']='Admin@example.test'
   const req=new Request('https://denkle.test/api/'+url,{method:data?'POST':'GET',headers:h,body:JSON.stringify(data)})
   const res=await server.fetch(req,env)
   const body=res.headers.get('content-type').includes('json')?await res.json():await res.arrayBuffer()
@@ -98,4 +100,98 @@ test('Dört kişilik takasta üç onay yeterli olmaz',async()=>{
  assert.equal((await api(0,'home')).items.length,4)
  await api(4,'respond',{room,accept:true})
  assert.equal((await api(0,'home')).items.length,0)
+})
+
+async function deal(three=false){
+ const f=fixture(),{api,list,profile}=f
+ for(const n of [1,2,3,99])await profile(n)
+ const items=[await list(1,'A',['B']),await list(2,'B',[three?'C':'A'])]
+ if(three)items.push(await list(3,'C',['A']))
+ const {id:room}=await api(1,'offer',{items})
+ return {...f,room,items}
+}
+test('Teslimler tamamlanmadan puan yok, üçlü takasta doğru kişiye tek puan',async()=>{
+ const {api,room}=await deal(true)
+ const review={room,stars:5,recipient:3,body:'Çok iyi'}
+ await api(1,'receive',{room},409)
+ for(const id of [2,3])await api(id,'respond',{room,accept:true})
+ await api(99,'receive',{room},409)
+ for(const id of [1,2])await api(id,'receive',{room})
+ await api(1,'review',review,409)
+ await api(3,'receive',{room})
+ await api(1,'review',{...review,stars:6},400)
+ await api(99,'review',review,409)
+ await api(1,'review',review)
+ await api(1,'review',review,409)
+ await api(3,'review',{room,stars:4})
+ const rep=await api(0,'reputation?member=2')
+ assert.equal(rep.completed,1);assert.equal(rep.average,5);assert.equal(rep.total,1)
+ assert.equal((await api(0,'reputation?member=3')).total,0)
+ assert.equal((await api(0,'reputation?member=1')).average,4)
+ assert.equal((await api(1,'rooms'))[0].people[0].rated,1)
+})
+test('Yorum denetimi, ortalama ve geri alma',async()=>{
+ const {api,room}=await deal()
+ await api(2,'respond',{room,accept:true})
+ for(const id of [1,2])await api(id,'receive',{room})
+ await api(1,'review',{room,stars:2,body:'Yorum'})
+ const target=(await api(0,'reputation?member=2')).reviews[0].id
+ await api(2,'report',{kind:'review',target,reason:'Hakaret'})
+ const report=(await api(99,'admin')).reports[0].id
+ await api(99,'moderate',{report,action:'hidden',note:'İncelendi'})
+ assert.equal((await api(0,'reputation?member=2')).total,0)
+ await api(99,'moderate',{report,action:'restored',note:'İkinci inceleme'})
+ assert.equal((await api(0,'reputation?member=2')).average,2)
+})
+test('Panel, şikâyet yetkisi, gizleme ve çakışma iptali',async()=>{
+ const {api,items,room}=await deal()
+ await api(0,'admin',undefined,401)
+ await api(2,'admin',undefined,403)
+ assert.equal((await api(99,'home')).user.admin,true)
+ assert.equal((await api(1,'home')).user.admin,false)
+ const ticket={kind:'listing',target:items[0],reason:'Yasaklı ürün'}
+ await api(1,'report',ticket,403);await api(2,'report',ticket)
+ await api(2,'report',ticket,409);await api(3,'report',ticket)
+ assert.equal((await api(0,'home')).items.length,2)
+ const report=(await api(99,'admin')).reports[0].id
+ const hide={report,action:'hidden',note:'Ürün incelemesi'}
+ await api(1,'moderate',hide,403)
+ await api(99,'moderate',hide)
+ assert.equal((await api(99,'admin')).stats.pending,0)
+ assert.equal((await api(2,'my-reports'))[0].status,'hidden')
+ assert.equal((await api(0,'home')).items.length,1)
+ assert.equal((await api(1,'rooms'))[0].status,'expired')
+ await api(2,'respond',{room,accept:true},409)
+ await api(1,'offer',{items},409)
+ await api(99,'moderate',{...hide,action:'restored'})
+ assert.equal((await api(0,'home')).items.length,2)
+})
+test('Mesaj ihbarında yalnızca bildirilen içerik gösterilir',async()=>{
+ const {api,room}=await deal()
+ await api(1,'send',{room,body:'diğer özel mesaj'})
+ await api(1,'send',{room,body:'bildirilen mesaj'})
+ const target=(await api(2,'messages?room='+room))[1].id
+ const ticket={target,kind:'message',reason:'Spam'}
+ await api(3,'report',ticket,403);await api(2,'report',ticket)
+ const queue=await api(99,'admin')
+ assert.equal(queue.reports[0].body,'bildirilen mesaj')
+ assert.ok(!JSON.stringify(queue).includes('diğer özel mesaj'))
+ await api(99,'messages?room='+room,undefined,403)
+ await api(99,'moderate',{report:queue.reports[0].id,action:'hidden',note:'Spam içerik'})
+ assert.equal((await api(2,'messages?room='+room))[1].hidden,1)
+})
+test('Yasaklı ürünler ve özel kurallar, Türkçe ve noktalama',async()=>{
+ const {api,profile,list}=fixture()
+ await profile(1);await profile(99)
+ const data={title:'El emeği',kind:'Kitap',wants:['Bisiklet'],cat:2,condition:0,city:'Ankara'}
+ await api(1,'list',{...data,title:'TABANCA!'},422)
+ await api(1,'list',{...data,wants:['TÜFEK']},422)
+ await api(1,'list',{...data,description:'Ateşli-silah'},422)
+ await api(1,'list',{...data,kind:'Tütün'},422)
+ await list(1,'Biber tohumu',['Salon bitkisi'])
+ await api(1,'terms',{term:'Test ifadesi'},403)
+ await api(99,'terms',{term:'Test ifadesi'})
+ await api(1,'list',{...data,title:'Test ifadesi'},422)
+ await api(99,'terms',{remove:(await api(99,'admin')).terms[0].id})
+ await api(1,'list',{...data,title:'Test ifadesi'})
 })

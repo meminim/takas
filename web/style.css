@@ -162,3 +162,28 @@ button:disabled{opacity:.65;cursor:progress}
 @media(max-width:525px){.options label select{width:81px}}
 @media(max-width:390px){.tools{flex-wrap:wrap}.options{margin-left:auto}}
 
+
+.repLine{display:block;font-size:.85rem;margin:6px 0;color:#6248a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linkBtn{padding:6px 0;justify-content:flex-start;color:#5832ce;font-size:.9rem;white-space:normal;text-align:left}
+.linkBtn:hover{text-decoration:underline}
+.scorecard{display:grid;gap:5px;border-radius:16px;padding:20px;background:var(--lilac);font-size:.94rem}
+.scorecard strong{color:#5531c2;font-size:1.4rem;letter-spacing:-.03em}
+.review{display:grid;gap:9px;padding-top:15px;border-top:1px solid var(--line)}
+.review .row b,.trade,.modStats div,.body>div{min-width:0}
+.stars{color:#9f5900;letter-spacing:1px}
+.delivery{background:#f6f2ff;border-radius:12px;padding:14px;gap:10px}
+.ratings{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0;margin:0;gap:7px;border:none;min-width:0}
+.ratings legend{padding:0;margin-bottom:10px;font-weight:bold}
+.ratings label{cursor:pointer;position:relative}
+.ratings input{position:absolute;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.ratings span{display:block;padding:13px 0;text-align:center;font-weight:700;border-radius:12px;background:#f4f0ff;color:#5030b7}
+.ratings input:checked+span{background:#6235df;color:white}
+.ratings input:focus-visible+span{outline:3px solid #9172e5;outline-offset:2px}
+.modStats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.modStats div{background:var(--lilac);border-radius:14px;padding:12px 6px;text-align:center;font-size:.86rem}
+.modStats strong{display:block;color:#552ec4;font-size:1.4rem;margin-bottom:2px}
+.modTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.modTabs button{height:40px;font-size:.92rem;padding:0 7px}
+.bubble .linkBtn{font-size:.82rem;padding:4px 0 0}
+@media(max-width:450px){.modStats{grid-template-columns:repeat(2,1fr)}.body .modTabs button{font-size:.83rem}.ratings span{font-size:.9rem}}
+

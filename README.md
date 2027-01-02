@@ -40,3 +40,13 @@ Sites üzerinde D1 için DB, R2 için BUCKET bağlanır. Yönetilen oturumun sun
 ## Alan adı
 
 denkle.online satın alındığında Sites üzerinde alan adı eklenir. Platformun verdiği doğrulama ve DNS kayıtları alan adı sağlayıcısında tanımlanır. HTTPS ve giriş dönüşü kontrol edilene kadar mevcut site adresi kullanılır.
+
+## Değerlendirmeler ve yönetim
+
+Mesajlarım ekranında, onaylanmış takasın sohbeti içinden herkes teslim kaydı oluşturur. Tüm teslimlerden sonra ürünün alıcısı kendisine ürünü veren üyeye bir kez 1–5 yıldız ve isteğe bağlı bir yorum verebilir. Alıcı ve sağlayıcı sunucuda belirlenir. Puan ortalaması görünür değerlendirmelere dayanır. Tamamlanan takas sayısı ve yorum sayısı ayrıdır. Teslim beyanları fiziksel teslimat doğrulaması değildir.
+
+İlan, yorum ve mesajlar Bildir düğmesinden bildirilebilir. Bir üye aynı içeriği bir kez ve 24 saatte en fazla 20 kez bildirebilir. Yönetici bir mesajı yalnızca bildirildiğinde görür. Yönetici kararını gerekçesiyle kaydeder, içeriği gizler, geri açar veya ihlal olmadığına karar verir. İlan gizlenince bekleyen teklifler kapanır. Gizleme geri alınırsa eski teklifler otomatik canlanmaz. Yorum gizlenince puan da ortalamadan çıkar.
+
+Hesabım içindeki Yönetim paneli, platformun kimliğini doğruladığı site sahibine ayrılır. Sunucu sahibi barındırma ortamında DENKLE_OWNER gizli değişkeniyle belirlenir. Sahiplik veya giriş e-postası değişirse bu değişkeni yenileyip yeniden dağıtın. Kimlik başlıklarını yalnızca güvenilir platform sağlamalıdır. Genel depoya hiçbir hesap bilgisi, ortam değişkeni değeri veya oturum anahtarı eklemeyin.
+
+Kurallar sekmesi yeni ilanlara uygulanacak ek yasaklı ifadeleri yönetir. Varsayılan ifadeler worker/community.js içindedir. Filtre başlık, tür, açıklama ve istenen ürünleri tarar. Fotoğraflar otomatik sınıflandırılmaz. Anahtar kelimeler yanlış eşleşebilir veya ihlalleri kaçırabilir. Demo yerel örneklerle çalışır ve canlı yönetim sistemine veri göndermez.

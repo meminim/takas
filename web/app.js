@@ -51,7 +51,7 @@ const meta=i=>`<span class="meta">${icon('pin')}${esc([i.district,i.city].filter
 function card(i){
   const saved=state.favs.includes(i.id)
   if(example)return `<article class="card"><button class="open" data-act="sample" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong><span class="want">${icon("swap")}${esc(i.wants[0])}</span><span class="badge label">Örnek</span></button></article>`
-  return `<article class="card"><button class="open" data-act="detail" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong><span class="want">${icon('swap')}<span>${esc(i.wants.join(', '))}</span></span>${meta(i)}</button>
+  return `<article class="card"><button class="open" data-act="detail" data-id="${i.id}">${pic(i)}<strong>${esc(i.title)}</strong><span class="want">${icon('swap')}<span>${esc(i.wants.join(', '))}</span></span>${meta(i)}<span class="repLine">${esc(i.name)} · ${score(i)}</span></button>
   <button class="circle fav ${saved?'saved':''}" aria-label="${esc(i.title)} favorisi" aria-pressed="${saved}" data-act="fav" data-id="${i.id}">${icon('heart')}</button></article>`
 }
 function draw(){
@@ -83,7 +83,7 @@ function filters(){
 }
 function detail(i){
   const n=trades.filter(p=>matcher(p,i.id)).length
-  show(i.title,`<div>${pic(i)}${meta(i)}</div><div class="row"><strong>${mine(i)?'Benim ilanım':esc(i.name)+' · #'+i.owner}</strong><span class="badge">${categories[i.cat]}</span></div><p>${esc(i.description)}</p>
+  show(i.title,`<div>${pic(i)}${meta(i)}</div><div class="row"><strong>${mine(i)?'Benim ilanım':esc(i.name)+' · #'+i.owner}</strong><span class="badge">${categories[i.cat]}</span></div><div class="row">${btn('reputation','Üye profili · '+score(i),'linkBtn flex',i.owner)}${mine(i)?'':reportButton('listing',i.id)}</div><p>${esc(i.description)}</p>
   <div><h3>${mine(i)?'Aradıklarım':'Takas etmek istediği ürünler'}</h3><p>${esc(i.wants.join(', '))}</p></div>
   ${n?btn('related',n+' eşleşmeyi gör','primary',i.id):mine(i)?'<p class="note">Henüz uygun takas yok. Diğer ilanların aradığı ürünleri kontrol et.</p>':btn('add','Bu ürün için ilan ekle','primary',i.id)}
   ${!mine(i)?btn('chat','Mesaj gönder','outline',i.id):''}
@@ -117,7 +117,7 @@ function how(){
  show('Denkle nasıl çalışır?',`<h3>Elindekini ekle</h3><p>Ürün türünü ve karşılığında alabileceğin ürünleri seç. Örneğin gitarın için fotoğraf makinesi veya bisiklet isteyebilirsin.</p>
  <h3>Doğrudan takas</h3><p>Senin istediğin makine Can’da, onun istediği gitar sende. İkiniz de aradığınızı birbirinizden alırsınız.</p>
  <h3>Zincirleme takas</h3><p>Bisiklet Mert’te ama o çadır arıyor. Ada ise çadırına karşılık gitar istiyor. Gitarını Ada’ya verirsin, Ada çadırını Mert’e verir. Mert de bisikletini sana verir.</p>
- <p class="note">Denkle, ürün türlerini karşılaştırarak iki, üç ve dört kişilik takaslar bulur. Fiyatı, konumu ve ürün durumunu sen değerlendirirsin. Teklifi herkes onayladığında ürünler takasa ayrılır. Teslimatı mesajlarda kararlaştırın.</p>${btn('matches','Eşleşmelerimi gör','primary')}`)
+ <p class="note">Denkle, ürün türlerini karşılaştırarak iki, üç ve dört kişilik takaslar bulur. Fiyatı, konumu ve ürün durumunu sen değerlendirirsin. Teklifi herkes onayladığında ürünler takasa ayrılır. Teslimatı mesajlarda kararlaştırın. Herkes ürünü teslim aldığını doğruladığında puanlama açılır.</p>${btn('matches','Eşleşmelerimi gör','primary')}`)
 }
 function brand(){
  show('Denkle marka kimliği',`<img class="feature" src="img/kimlik.webp" alt="Denkle logolu bez çanta ve defter"><h3>Her şeyin bir dengi var.</h3><p>Bir avuç tohumla başlayan fikir, her tür ürüne açık bir takas ağına dönüştü. Logodaki birbirine geçen iki ok, birinin verdiğiyle diğerinin aradığını buluşturuyor.</p><div class="row">${['#6639EA','#23193F','#EDE5FD'].map((v,i)=>`<span class="badge" style="background:${v};color:${i===2?'#23193F':'white'};padding:10px">${v}</span>`).join('')}</div><p>Yazı tipi DM Sans. Açık zeminde tam logoyu, küçük alanlarda yalnızca simgeyi kullan.</p><div class="row"><a class="outline flex" download href="denkle.svg">Logo (SVG)</a><a class="outline flex" download href="simge.svg">Simge (SVG)</a></div><a class="primary" download href="denkle-marka.zip">Marka dosyalarını indir</a>`)
@@ -149,6 +149,8 @@ function account(){
  }
  if(!state.user)return profile()
  show('Hesabım',`<div><h3>${esc(state.user.name)} · #${state.user.id}</h3><p>${state.items.filter(mine).length} aktif ilan</p></div>
+ ${state.user.admin?btn('dashboard','Yönetim paneli','primary','open'):''}
+ ${btn('reputation','Puanım ve yorumlarım','menu',state.user.id)}${btn('myReports','Bildirimlerim','menu')}
  ${btn('mine','İlanlarım','menu')}${btn('inbox','Mesajlar ve takas teklifleri','menu')}${btn('matches','Eşleşmelerim','menu')}${btn('favs','Favorilerim','menu')}${btn('profile','Profilimi düzenle','menu')}${btn('how','Nasıl çalışır?','menu')}${signout}`)
 }
 const statuses={chat:'Özel mesaj',pending:'Onay bekliyor',accepted:'Takas onaylandı',cancelled:'İptal edildi',expired:'İlan kapandı'}
@@ -162,7 +164,7 @@ async function getRooms(){
 }
 async function inbox(){
  await getRooms()
- show('Mesajlar ve teklifler',`${rooms.map(r=>`<button class="thread" data-act="room" data-id="${r.id}"><span class="badge">${statuses[r.status]}</span><strong>${esc(roomTitle(r))}</strong><span>${esc(r.people.filter(p=>p.member!==state.user.id).map(memberName).join(', '))}</span></button>`).join('')||'<p class="note">Henüz mesajın yok. Bir ilandan mesaj gönderebilir veya eşleşmelerinden teklif oluşturabilirsin.</p>'}${btn('matches','Eşleşmelerimi gör','primary')}`)
+ show('Mesajlar ve teklifler',`${rooms.map(r=>`<button class="thread" data-act="room" data-id="${r.id}"><span class="badge">${r.status==='accepted'&&r.people.every(p=>p.received)?'Takas tamamlandı':statuses[r.status]}</span><strong>${esc(roomTitle(r))}</strong><span>${esc(r.people.filter(p=>p.member!==state.user.id).map(memberName).join(', '))}</span></button>`).join('')||'<p class="note">Henüz mesajın yok. Bir ilandan mesaj gönderebilir veya eşleşmelerinden teklif oluşturabilirsin.</p>'}${btn('matches','Eşleşmelerimi gör','primary')}`)
 }
 function participants(r){
  const me=r.people.find(p=>p.member===state.user.id)
@@ -172,7 +174,7 @@ function participants(r){
  ${r.people.map((p,i)=>`<div><b>${esc(p.title)}</b><p>Veren: ${esc(memberName(p))} · Alan: ${esc(memberName(r.people.at(i-1)))}</p></div>`).join('')}
  ${pending?`<p>Onayı beklenenler: ${esc(r.people.filter(p=>!p.approved).map(memberName).join(', '))}</p>
  <p>Herkes onayladığında bu ilanlar kapanır.</p><div class="row">${me.approved?'':btn('yes','Takası onayla','primary flex',r.id)}${btn('no',me.approved?'Teklifi iptal et':'Reddet','outline danger',r.id)}</div>`:''}
- ${r.status==='accepted'?'<p>Herkes onayladı. Teslimatı bu sohbette planlayabilirsiniz.</p>':''}</div>`
+ ${r.status==='accepted'?delivery(r,me):''}</div>`
 }
 let log=[]
 async function updateChat(id,before){
@@ -183,11 +185,11 @@ async function updateChat(id,before){
  const list=$('#messages')
  const prior=list.scrollHeight
  const newest=log.at(-1)?.id
- if(!before&&newest&&newest===data.at(-1)?.id)return
+ if(!before&&newest&&newest===data.at(-1)?.id&&data.every(m=>log.some(n=>n.id===m.id&&n.hidden===m.hidden)))return
  log=before?[...data,...log]:data
  list.innerHTML=(log.length>=60&&data.length===60?btn('earlier','Önceki mesajlar','outline',id):'')+(log.map(m=>{
  const p=r.people.find(p=>p.member===m.sender)
- return `<div class="bubble ${m.sender===state.user.id?'sent':''}"><b>${esc(memberName(p))} · ${new Date(m.sent*1000).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})}</b><div>${esc(m.body)}</div></div>`
+ return `<div class="bubble ${m.sender===state.user.id?'sent':''}"><b>${esc(memberName(p))} · ${new Date(m.sent*1000).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})}</b><div>${esc(m.body)}</div>${m.sender!==state.user.id&&!m.hidden?reportButton('message',m.id):''}</div>`
  }).join('')||'<p>Henüz mesaj yok.</p>')
  list.scrollTop=before?list.scrollHeight-prior:list.scrollHeight
 }
@@ -208,7 +210,7 @@ async function room(id){
    if(!modal.open||currentRoom!==id)return
    const fresh=rooms.find(t=>t.id===id)
    if(!fresh)return
-   if(fresh.status!==r.status||fresh.people.some((p,i)=>p.approved!==r.people[i].approved)){
+   if(fresh.status!==r.status||fresh.people.some((p,i)=>p.approved!==r.people[i].approved||p.received!==r.people[i].received||p.rated!==r.people[i].rated)){
     Object.assign(r,fresh);$('#people').innerHTML=participants(r);$('#message').hidden=['expired','cancelled'].includes(r.status)
     await reload()
    }
@@ -222,7 +224,7 @@ document.addEventListener('click',async e=>{
  const a=el.dataset.act,id=el.dataset.id,i=byId(id)
  try{
  if(a==='retry'){await start();return}
- if(['favs','mine','fav','bookmark','inbox','matches','add','chat','offer','related','account'].includes(a)){
+ if(['favs','mine','fav','bookmark','inbox','matches','add','chat','offer','related','account','report'].includes(a)){
   if(!ready)await reload()
   if(!state.user)return account()
  }
@@ -231,6 +233,18 @@ document.addEventListener('click',async e=>{
    modal.close();reset(a);if(a==='home')window.scrollTo(0,0);else $('#results').scrollIntoView();return
  }
  switch(a){
+ case 'rules':rules();break
+ case 'reputation':await reputation(id);break
+ case 'report':reportForm(id);break
+ case 'myReports':await myReports();break
+ case 'dashboard':await dashboard(id||'open');break
+ case 'ticket':ticket(id);break
+ case 'removeTerm':await api('terms',{remove:Number(id)});await dashboard('terms');break
+ case 'confirmDelivery':
+  show('Teslimi doğrula',`<p>Ürünü gerçekten teslim aldın mı? Bu kayıt geri alınamaz. Herkes teslim aldığında değerlendirmeler açılır.</p>${btn('received','Evet, teslim aldım','primary',id)}${btn('room','Henüz almadım','outline',id)}`);break
+ case 'received':
+  el.disabled=true;await api('receive',{room:id});await room(id);break
+ case 'rate':rate(id);break
  case 'close':modal.close();break
  case 'cat':cat=+id;draw();$('.categories button[aria-pressed=true]').focus({preventScroll:true});break
  case 'clear':if(+id===0)query=$('#query').value='';if(+id===1)city=$('#city').value='';if(+id===2)condition='';if(+id===3)wanted='';draw();break
@@ -272,8 +286,25 @@ document.addEventListener('submit',async e=>{
  const f=e.target;if(f.id==='search')return
  e.preventDefault()
  const data=Object.fromEntries(new FormData(f)),button=f.querySelector('button[type="submit"],button:not([type])')
- if(button)button.disabled=true
+ if(button&&f.id!=='decisionForm')button.disabled=true
  try{
+ if(f.id==='ratingForm'){
+   await api('review',{room:f.dataset.room,stars:Number(data.stars),body:data.body})
+   await reload();await room(f.dataset.room);return
+ }
+ if(f.id==='reportForm'){
+   const [kind,target]=f.dataset.key.split(':')
+   await api('report',{kind,target:Number(target),reason:data.reason,detail:data.detail})
+   show('Bildirimin alındı',`<p>Yönetici incelemesinin sonucunu Bildirimlerim ekranından takip edebilirsin.</p>${btn('myReports','Bildirimlerim','primary')}`);return
+ }
+ if(f.id==='decisionForm'){
+   if(!e.submitter?.value)return
+   await api('moderate',{report:Number(f.dataset.id),action:e.submitter.value,note:data.note})
+   await reload();await dashboard();notify('Karar kaydedildi.');return
+ }
+ if(f.id==='termForm'){
+   await api('terms',{term:data.term});await dashboard('terms');return
+ }
  if(f.id==='filters'){condition=data.condition;wanted=data.wanted;modal.close();draw();return}
  if(f.id==='profile'){await api('profile',data);await reload();account();return}
  if(f.id==='message'){
@@ -302,7 +333,7 @@ document.addEventListener('submit',async e=>{
  const cityName=items.find(i=>key(i.city)===key(data.city))?.city||data.city
  const result=await api('list',{...data,city:cityName,wants,picture,cat:categories.indexOf(data.cat),condition:conditions.indexOf(data.condition)})
  await reload();reset();detail(byId(result.id));notify('İlanın yayımlandı.')
- }catch(e){fail(e)}finally{if(button)button.disabled=false}
+ }catch(e){if(f.id==='add')f.querySelector('#err').textContent=e.message;else fail(e)}finally{if(button)button.disabled=false}
 })
 async function start(){
  try{
@@ -317,4 +348,95 @@ async function start(){
   fail(e)
  }
 }
+
+const targetName={listing:'İlan',message:'Mesaj',review:'Değerlendirme'}
+const reportState={open:'İncelenecek',hidden:'Gizlendi',dismissed:'İhlal görülmedi',restored:'Yeniden görünür'}
+const day=stamp=>new Date(stamp*1000).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'})
+const score=i=>i.total?'★ '+Number(i.average).toLocaleString('tr-TR',{minimumFractionDigits:1})+' ('+i.total+')':'Henüz puan yok'
+const reportButton=(kind,id)=>btn('report','Bildir','linkBtn',kind+':'+id)
+function delivery(r,me){
+ const provider=r.people[(r.people.indexOf(me)+1)%r.people.length]
+ const left=r.people.filter(p=>!p.received)
+ const done=!left.length
+ let action=''
+ if(!me.received)action=`<p>${esc(memberName(provider))} adlı üyeden “${esc(provider.title)}” ürününü aldıktan sonra teslimi doğrula.</p>${btn('confirmDelivery','Ürünü teslim aldım','primary',r.id)}`
+ else if(!done)action=`<p>Teslim kaydın alındı. ${left.length} kişinin onayı bekleniyor.</p>`
+ else if(!me.rated)action=`<p>Ürünü aldığın üyeyle deneyimini paylaş.</p>${btn('rate','Takasını değerlendir','primary',r.id)}`
+ else action='<p>Değerlendirmen kaydedildi.</p>'
+ return `<div class="stack delivery"><strong>${done?'Takas tamamlandı':'Teslimler · '+(r.people.length-left.length)+' / '+r.people.length}</strong>${action}${btn('reputation','Üye profili · #'+provider.member,'linkBtn',provider.member)}</div>`
+}
+function rate(id){
+ const r=rooms.find(t=>t.id===id),me=r.people.find(p=>p.member===state.user.id)
+ const p=r.people[(r.people.indexOf(me)+1)%r.people.length]
+ show('Takasını değerlendir',`<p>${esc(memberName(p))} · ${esc(p.title)}</p>
+ <form id="ratingForm" data-room="${id}" class="stack">
+ <fieldset class="ratings"><legend>Kaç yıldız verirsin?</legend>
+ ${[1,2,3,4,5].map(n=>`<label><input required type="radio" name="stars" value="${n}"><span>${n} ★</span></label>`).join('')}</fieldset>
+ ${field('Yorum (isteğe bağlı)','<textarea rows="3" name="body" maxlength="400" placeholder="Ürün anlatıldığı gibi miydi? İletişim nasıldı?"></textarea>')}
+ <p class="note">Adın, puanın ve yorumun herkese görünür. İletişim bilgisi yazma. Her takas için bir kez değerlendirme yapabilirsin.</p>
+ <button class="primary">Değerlendirmeyi yayımla</button>${btn('room','Vazgeç','outline',id)}</form>`)
+}
+async function reputation(id){
+ const [member,before]=String(id).split(':')
+ const p=await api('reputation?member='+member+(before?'&before='+before:''))
+ show(p.name+' · #'+p.id,`<div class="scorecard"><strong>${score(p)}</strong><span>${p.completed} tamamlanan takas</span><span>${day(p.created)} tarihinden beri üye</span></div>
+ <h3>Üye yorumları</h3>${p.reviews.map(v=>`<section class="review"><div class="row"><b class="flex">${esc(v.name)} · #${v.author}</b><span class="stars" aria-label="${v.stars} yıldız">${'★'.repeat(v.stars)}</span></div>
+ <p>${esc(v.body||'Yalnızca puan verdi.')}</p><div class="row"><span class="meta flex">${day(v.created)}</span>${state.user?.id!==v.author?reportButton('review',v.id):''}</div></section>`).join('')||'<p>Henüz bir değerlendirme yok.</p>'}
+ ${p.more?btn('reputation','Önceki yorumlar','outline',member+':'+p.reviews.at(-1).id):''}${before?btn('reputation','En yeni yorumlar','outline',member):''}`)
+}
+function reportForm(id){
+ const [kind]=id.split(':')
+ show(targetName[kind]+' bildir',`<form id="reportForm" data-key="${id}" class="stack">
+ <p>${kind==='message'?'Yalnızca bildirdiğin mesaj ve açıklaman yöneticiye gösterilir.':'Yönetici bu içeriği inceleyecek. Bildirimin herkese açık olmayacak.'}</p>
+ ${field('Bildirim nedeni',select('reason',['Yasaklı ürün','Yanıltıcı içerik','Dolandırıcılık şüphesi','Hakaret veya taciz','Kişisel bilgi','Spam','Diğer']))}
+ ${field('Açıklama (isteğe bağlı)','<textarea name="detail" rows="3" maxlength="400" placeholder="İncelemeye yardımcı olacak ayrıntılar"></textarea>')}
+ <button class="primary">Bildirimi gönder</button></form>`)
+}
+async function myReports(){
+ const list=await api('my-reports')
+ show('Bildirimlerim',list.map(r=>`<div class="trade"><div class="row"><b class="flex">${targetName[r.kind]} · #${r.id}</b><span class="badge">${reportState[r.status]}</span></div><p>${esc(r.reason)} · ${day(r.created)}</p></div>`).join('')||'<p>Henüz bir bildirim göndermedin.</p>')
+}
+let queue
+async function dashboard(page='open'){
+ const [section,before]=page.split(':')
+ const status=section==='closed'?'closed':'open'
+ queue=await api('admin?status='+status+(before?'&before='+before:''))
+ const {stats,reports,terms,defaults,more}=queue
+ const controls=`<div class="modStats">${[['Açık bildirim',stats.pending],['Üye',stats.members],['Aktif ilan',stats.listings],['Yorum',stats.reviews]].map(([name,num])=>`<div><strong>${num}</strong>${name}</div>`).join('')}</div>
+ <div class="modTabs">${[['open','İnceleme'],['closed','Geçmiş'],['terms','Kurallar']].map(([id,label])=>btn('dashboard',label,id===section?'primary':'outline',id)).join('')}</div>`
+ if(section==='terms'){
+  show('Yönetim paneli',controls+`<form id="termForm" class="stack">${field('Yeni yasaklı ifade','<input name="term" required minlength="3" maxlength="50" placeholder="Ürün adı veya ifade">')}<button class="primary">Filtreye ekle</button></form>
+  <p>Kurallar yeni ilanların metnine uygulanır. Mevcut ilanlar değişmez.</p>
+  ${terms.map(t=>`<div class="row"><b class="flex">${esc(t.term)}</b>${btn('removeTerm','Kaldır','outline',t.id)}</div>`).join('')}
+  <h3>Varsayılan ifadeler</h3><p>${esc(defaults.join(', '))}</p>`)
+  return
+ }
+ show('Yönetim paneli',controls+`${reports.map(r=>`<button class="thread" data-act="ticket" data-id="${r.id}"><span class="badge">${targetName[r.kind]} · #${r.id} · ${reportState[r.status]}</span><strong>${esc(r.reason)}</strong><span>${esc((r.title||r.body||'Puan').slice(0,90))} · ${day(r.created)}</span></button>`).join('')||'<p class="note">Bu listede bildirim yok.</p>'}
+ ${more?btn('dashboard','Daha eski kayıtlar','outline',section+':'+reports.at(-1).id):''}`)
+}
+function ticket(id){
+ const r=queue.reports.find(x=>x.id===+id)
+ if(!r)return dashboard()
+ const open=r.status==='open'
+ show(targetName[r.kind]+' bildirimi #'+id,`${btn('dashboard','Listeye dön','linkBtn',open?'open':'closed')}
+ <div class="note"><b>${esc(r.reason)}</b><p>${esc(r.detail||'Açıklama eklenmemiş.')}</p></div>
+ <div class="trade"><b>${targetName[r.kind]} #${r.target} · Üye #${r.author}</b>
+ ${r.hasPhoto&&r.state==='open'?`<img class="feature" src="/api/photo/${r.target}" alt="İlan fotoğrafı">`:''}
+ ${r.title?`<strong>${esc(r.title)}</strong><p>${esc(r.product)} · Aranan ürünler: ${esc(JSON.parse(r.wants).join(', '))}</p>`:''}
+ ${r.stars?`<span>${r.stars} yıldız</span>`:''}<p>${esc(r.body)}</p></div>
+ ${!open?`<p>${reportState[r.status]} · ${day(r.decided)}<br>${esc(r.note)}</p>`:''}
+ ${open||r.status==='hidden'?`<form class="stack" id="decisionForm" data-id="${r.id}">
+ ${field('Karar gerekçesi','<textarea name="note" rows="2" minlength="3" maxlength="300" required></textarea>')}
+ <p>Karar aynı içeriğe ait ilgili bildirimlere de uygulanır. ${r.kind==='listing'?'Gizlenen ilanın bekleyen teklifleri kapanır. Yeniden görünür yapmak teklifleri geri açmaz.':''}</p>
+ ${open?'<button class="primary" value="dismissed">İhlal yok, kapat</button><button class="outline danger" value="hidden">İçeriği gizle</button>':'<button class="primary" value="restored">Gizlemeyi kaldır</button>'}</form>`:''}`)
+}
+function rules(){
+ show('Topluluk kuralları',`<h3>Takas edilemeyen ürünler</h3>
+ <p>Silah, mühimmat, patlayıcı, uyuşturucu, reçeteli ilaç, tütün, alkollü içki, çalıntı veya sahte ürün, kimlik belgesi ve banka kartı ilanı verme.</p>
+ <p>Bu kurallar takasta istediğin ürünler için de geçerli. İlan metinlerinde yasaklı ifadeler otomatik kontrol edilir.</p>
+ <h3>İçerik bildirimi</h3><p>İlan, mesaj veya yorumdaki Bildir düğmesini kullan. Sonucu Hesabım içindeki Bildirimlerim bölümünde görebilirsin.</p>
+ <h3>Değerlendirmeler</h3><p>Herkes teslim aldığını doğruladıktan sonra ürünü aldığın üyeye 1–5 yıldız verebilirsin. Yalnızca kendi takas deneyimini anlat. Adres, telefon ve özel konuşmaları paylaşma.</p>`)
+}
+
+
 start()

@@ -8,7 +8,7 @@ for (const path of readdirSync('web',{recursive:true,withFileTypes:true})){
  if(!types[extname(name)])throw Error(name)
  files[name]=[types[extname(name)],read('web'+name).toString('base64')]
 }
-const main=read('worker/server.js','utf8').replace("import {key} from '../web/matcher.js'",read('web/matcher.js','utf8'))
+const main=read('worker/community.js','utf8')+'\n'+read('worker/server.js','utf8').replace("import {key} from '../web/matcher.js'",read('web/matcher.js','utf8'))
 mkdirSync('dist/server',{recursive:true})
 if(existsSync('.openai/hosting.json')){
  mkdirSync('dist/.openai',{recursive:true})

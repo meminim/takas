@@ -46,3 +46,52 @@ test('Üye ekranı, eşleşme ve mesaj listesi',async()=>{
  await click('add')
  assert.match(dialog(),/İlanı yayımla/)
 })
+
+test('Normal üyede panel yok, örnek ilanda bildirim yok',async()=>{
+ state.user={id:1,name:'Üye',admin:false}
+ state.items=[item]
+ await start(4)
+ await click('account')
+ assert.doesNotMatch(dialog(),/Yönetim paneli/)
+ await click('detail','1')
+ assert.match(dialog(),/Üye profili/)
+ await click('report','listing:1')
+ assert.match(dialog(),/Bildirimi gönder/)
+ state.items=[]
+ await start(5)
+ await click('sample','1')
+ assert.doesNotMatch(dialog(),/data-act="report"/)
+})
+test('Panelde bildirim inceleme, içerik kaçışları ve kural ekranı',async()=>{
+ state.user={id:9,name:'Yönetici',admin:true}
+ const responses={
+   home:state,
+   admin:{stats:{members:2,listings:1,reviews:0,pending:1},reports:[{kind:'message',status:'open',target:4,author:1,created:1798834000,id:5,reason:'Spam',body:'<b>metin</b>'}],defaults:['Örnek'],terms:[]}
+ }
+ globalThis.fetch=async url=>Response.json(responses[url.slice(5).split('?')[0]]||[])
+ await start(6)
+ await click('account')
+ assert.match(dialog(),/Yönetim paneli/)
+ await click('dashboard','open')
+ assert.match(dialog(),/Spam/)
+ await click('ticket','5')
+ assert.match(dialog(),/İçeriği gizle/);assert.match(dialog(),/&lt;b&gt;metin/)
+ await click('dashboard','terms')
+ assert.match(dialog(),/Filtreye ekle/)
+})
+test('Teslimi onaylama ve doğru takas ortağını puanlama',async()=>{
+ state.user={id:1,name:'Yasemin'}
+ const r={id:'room-1',status:'accepted',people:[{member:1,name:'Yasemin',title:'Kitap',received:0},{member:2,name:'Ozan',title:'Gitar',received:1},{member:3,name:'Arda',title:'Çadır',received:1}]}
+ globalThis.fetch=async url=>Response.json(url.endsWith('home')?state:url.endsWith('rooms')?[r]:[])
+ await start(7)
+ await click('room',r.id)
+ assert.match(dialog(),/Ürünü teslim aldım/)
+ await click('confirmDelivery',r.id)
+ assert.match(dialog(),/Henüz almadım/)
+ r.people[0].received=1
+ await click('room',r.id)
+ assert.match(dialog(),/Takasını değerlendir/)
+ await click('rate',r.id)
+ assert.match(dialog(),/Ozan #2/);assert.match(dialog(),/Gitar/)
+ assert.equal(dialog().match(/type="radio"/g).length,5)
+})

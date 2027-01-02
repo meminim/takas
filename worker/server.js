@@ -40,15 +40,23 @@ async function route(req,env){
  const identity=req.headers.get('oai-authenticated-user-id')
  const user=identity?await one('SELECT id,name FROM members WHERE identity=?',identity):null
  const uid=user?.id
+ const email=req.headers.get('oai-authenticated-user-email')?.trim().toLowerCase()
+ const admin=!!(uid&&email&&env.DENKLE_OWNER&&email===env.DENKLE_OWNER)
+ if(!post&&path==='/api/reputation'){
+  const params=new URL(req.url).searchParams
+  return reputation(number(Number(params.get('member'))),Number(params.get('before'))||Number.MAX_SAFE_INTEGER,one,rows)
+ }
  if(!post&&path==='/api/home'){
   const list=await rows(`SELECT l.id,l.owner,m.name,l.title,l.kind,l.cat,l.condition,l.city,l.district,l.wants,l.description,
+    (SELECT round(avg(stars),1) FROM reviews WHERE recipient=l.owner AND hidden=0) AS average,
+    (SELECT count(*) FROM reviews WHERE recipient=l.owner AND hidden=0) AS total,
     CASE WHEN photo IS NULL THEN '' ELSE '/api/photo/'||l.id END AS picture
-    FROM listings l JOIN members m ON l.owner=m.id WHERE l.state='open' ORDER BY l.id DESC LIMIT 500`)
-  const favs=user?(await rows("SELECT item FROM favorites JOIN listings ON item=listings.id WHERE member=? AND state='open'",uid)).map(f=>f.item):[]
-  return json({signed:!!identity,user:user||null,items:list.map(i=>({...i,wants:JSON.parse(i.wants)})),favs})
+    FROM listings l JOIN members m ON l.owner=m.id WHERE l.state='open' AND l.hidden=0 ORDER BY l.id DESC LIMIT 500`)
+  const favs=user?(await rows("SELECT item FROM favorites JOIN listings ON item=listings.id WHERE member=? AND state='open' AND hidden=0",uid)).map(f=>f.item):[]
+  return json({signed:!!identity,user:user?{...user,admin}:null,items:list.map(i=>({...i,wants:JSON.parse(i.wants)})),favs})
  }
  if(!post&&/^\/api\/photo\/\d+$/.test(path)){
-  const record=await one("SELECT photo FROM listings WHERE id=? AND state='open'",Number(path.split('/').pop()))
+  const record=await one("SELECT photo FROM listings WHERE id=? AND state='open' AND (hidden=0 OR ?=1)",Number(path.split('/').pop()),+admin)
   const file=record?.photo&&await env.BUCKET.get(record.photo)
   check(file,404,closed)
   return new Response(file.body,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}})
@@ -69,13 +77,16 @@ async function route(req,env){
   }
  }
  check(uid,403,memberRequired)
+ const result=await community({uid,post,path,req,admin,db,q,rows,one,b})
+ if(result)return result
  if(!post&&path==='/api/rooms'){
   const rooms=await rows(`SELECT r.id,r.creator,r.status,r.created,l.title,
    (SELECT max(id) FROM messages WHERE room=r.id) AS latest
    FROM participants p JOIN rooms r ON r.id=p.room LEFT JOIN listings l ON r.topic=l.id
    WHERE p.member=? ORDER BY coalesce((SELECT max(sent) FROM messages WHERE room=r.id),r.created) DESC,r.rowid DESC LIMIT 100`,uid)
   if(!rooms.length)return json([])
-  const group=await rows(`SELECT p.room,p.member,m.name,p.approved,l.title FROM participants p
+  const group=await rows(`SELECT p.room,p.member,m.name,p.approved,p.received,l.title,
+   EXISTS(SELECT 1 FROM reviews v WHERE v.room=p.room AND v.author=p.member) AS rated FROM participants p
    JOIN members m ON m.id=p.member LEFT JOIN listings l ON l.id=p.item
    WHERE p.room IN (SELECT value FROM json_each(?)) ORDER BY p.slot`,JSON.stringify(rooms.map(r=>r.id)))
   return json(rooms.map(r=>({...r,people:group.filter(p=>p.room===r.id)})))
@@ -84,7 +95,7 @@ async function route(req,env){
   const room=clean(new URL(req.url).searchParams.get('room'),50)
   check(await one('SELECT 1 FROM participants WHERE room=? AND member=?',room,uid),403,denied)
   const before=Number(new URL(req.url).searchParams.get('before'))||Number.MAX_SAFE_INTEGER
-  return json((await rows('SELECT id,body,sent,sender FROM messages WHERE room=? AND id<? ORDER BY id DESC LIMIT 60',room,before)).reverse())
+  return json((await rows(`SELECT id,CASE WHEN hidden=1 THEN 'Mesaj yönetici tarafından gizlendi.' ELSE body END AS body,hidden,sent,sender FROM messages WHERE room=? AND id<? ORDER BY id DESC LIMIT 60`,room,before)).reverse())
  }
  check(post,404,'Sayfa bulunamadı.')
  if(path==='/api/list'){
@@ -92,6 +103,8 @@ async function route(req,env){
   check(Array.isArray(b.wants)&&b.wants.length>0&&b.wants.length<=10)
   fields.push(JSON.stringify(b.wants.map(w=>clean(w,48))),clean(b.description||'',600,0))
   check((await one("SELECT count(*) n FROM listings WHERE owner=? AND (state='open' OR created>unixepoch()-86400)",uid)).n<30,429,'İlan sınırına ulaştın.')
+  const prohibited=banned([b.title,b.kind,b.description||'',...b.wants],(await rows('SELECT term FROM blocked_terms')).map(r=>r.term))
+  check(!prohibited,422,'Bu ilan yasaklı ürün filtresine takıldı. Başlığı, açıklamayı ve istediğin ürünleri kontrol et.')
   let photo=null
   if(b.picture){
    check(typeof b.picture==='string'&&b.picture.length<1500000&&b.picture.startsWith('data:image/jpeg;base64,/9j/'),400,'Geçersiz fotoğraf.')
@@ -105,7 +118,7 @@ async function route(req,env){
  }
  if(path==='/api/favorite'){
   const item=number(b.item)
-  if(b.on===true)await q("INSERT OR IGNORE INTO favorites SELECT ?,id FROM listings WHERE id=? AND state='open'",uid,item).run()
+  if(b.on===true)await q("INSERT OR IGNORE INTO favorites SELECT ?,id FROM listings WHERE id=? AND state='open' AND hidden=0",uid,item).run()
   else await q('DELETE FROM favorites WHERE member=? AND item=?',uid,item).run()
   return json({ok:true})
  }
@@ -125,7 +138,7 @@ async function route(req,env){
   const ids=dm?[number(b.item)]:b.items
   check(Array.isArray(ids)&&ids.length>=(dm?1:2)&&ids.length<=4)
   ids.forEach(i=>number(i))
-  const data=await rows("SELECT id,owner,kind,wants FROM listings WHERE id IN (SELECT value FROM json_each(?)) AND state='open'",JSON.stringify(ids))
+  const data=await rows("SELECT id,owner,kind,wants FROM listings WHERE id IN (SELECT value FROM json_each(?)) AND state='open' AND hidden=0",JSON.stringify(ids))
   check(data.length===ids.length,409,closed)
   const list=ids.map(id=>data.find(i=>i.id===id))
   check(new Set(list.map(i=>i.owner)).size===list.length)
@@ -144,7 +157,7 @@ async function route(req,env){
   const members=dm?[uid,list[0].owner]:list.map(i=>i.owner)
   await db.batch([
    q(`INSERT OR IGNORE INTO rooms(id,creator,topic,signature,status)
-      SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM listings WHERE state='open' AND id IN (SELECT value FROM json_each(?)))=?`,
+      SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM listings WHERE state='open' AND hidden=0 AND id IN (SELECT value FROM json_each(?)))=?`,
       room,uid,dm?ids[0]:null,sig,dm?'chat':'pending',JSON.stringify(ids),ids.length),
    ...members.map((member,index)=>q('INSERT INTO participants(room,member,slot,item,approved) SELECT id,?,?,?,? FROM rooms WHERE id=?',member,index,dm?null:ids[index],+(!dm&&index===0),room))
   ])
@@ -175,8 +188,8 @@ async function route(req,env){
    q(`UPDATE participants SET approved=1 WHERE room=? AND member=? AND approved=0
     AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='pending')`,room,uid,room),
    q(`UPDATE rooms SET status='accepted' WHERE id=? AND status='pending'
-    AND NOT EXISTS(SELECT 1 FROM participants p JOIN listings l ON p.item=l.id WHERE room=? AND (approved=0 OR l.state!='open'))`,room,room),
-   q(`UPDATE listings SET state='taken' WHERE state='open' AND id IN (SELECT item FROM participants WHERE room=?)
+    AND NOT EXISTS(SELECT 1 FROM participants p JOIN listings l ON p.item=l.id WHERE room=? AND (approved=0 OR l.state!='open' OR l.hidden=1))`,room,room),
+   q(`UPDATE listings SET state='taken' WHERE state='open' AND hidden=0 AND id IN (SELECT item FROM participants WHERE room=?)
     AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='accepted')`,room,room),
    q(`UPDATE rooms SET status='expired' WHERE status='pending' AND id IN
    (SELECT p.room FROM participants p JOIN listings l ON l.id=p.item WHERE l.state!='open' AND p.item IN (SELECT item FROM participants WHERE room=?))`,room)
